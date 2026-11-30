@@ -3,7 +3,8 @@ Run: .venv\\Scripts\\python.exe -m uvicorn api.main:app --host 0.0.0.0 --port 80
 import hmac
 from datetime import datetime, timezone
 from fastapi import FastAPI, File, Form, Header, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from urllib.parse import quote
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from scripts.agent import run_agent
 from scripts.agent_settings import load_settings, sender_address
 from scripts.agent_store import MAX_PIN_ATTEMPTS, RunStore
@@ -29,6 +30,17 @@ MESSAGES = {
            'confirm': 'Tick "I compared these values with the attached document" before approving.',
            'bad_decision': 'Choose Approve or Reject.'},
 }
+NOTES = {  # Public-history outcome shown after a decision (save_public returns the key).
+    'fr': {'added': 'Ajouté à l’historique public.', 'own_file': 'Conservé sur ce PC (pas un exemple de démonstration).',
+           'no_database': 'Conservé sur ce PC (historique public non configuré).',
+           'db_down': 'Historique public non mis à jour (base de données indisponible).',
+           'not_added': 'Non ajouté à l’historique public (doublon ou limite du jour).'},
+    'en': {'added': 'Added to the public history.', 'own_file': 'Kept on this PC (not a bundled example).',
+           'no_database': 'Kept on this PC (no public history database configured).',
+           'db_down': 'Public history not updated (database unavailable).',
+           'not_added': 'Not added to the public history (duplicate or daily limit).'},
+}
+NO_STORE = {'Cache-Control': 'no-store'}
 SUMMARY = {'fr': '{project} D{number} : {review} à vérifier, {warnings} alertes',
            'en': '{project} D{number}: {review} to review, {warnings} warnings'}
 
@@ -36,9 +48,9 @@ SUMMARY = {'fr': '{project} D{number} : {review} à vérifier, {warnings} alerte
 def save_public(settings, run):
     """Public Neon history: bundled examples only, optional findings removed (same rows as a Streamlit approval)."""
     if run['file_sha256'] not in bundled_hashes():
-        return 'Kept on this PC (not a bundled example).'
+        return 'own_file'
     if not settings.database_url:
-        return 'Kept on this PC (no public history database configured).'
+        return 'no_database'
     texts, statement = run['texts'], run['statement']
     findings = [f for f in run['findings'] if f.id not in OPTIONAL_CHECKS]
     record = RunRecord(run['decided_at'], run['decision'], run['file_name'], run['file_sha256'],
@@ -50,8 +62,12 @@ def save_public(settings, run):
         ensure_schema(engine)
         saved = save_run(engine, record, statement, findings)
     except Exception:  # Database asleep, down or misconfigured: the decision itself stands.
-        return 'Public history not updated (database unavailable).'
-    return 'Added to the public history.' if saved else 'Not added to the public history (duplicate or daily limit).'
+        return 'db_down'
+    return 'added' if saved else 'not_added'
+
+
+def _html(content, status=200):
+    return HTMLResponse(content, status_code=status, headers=NO_STORE)  # Phones must never show a stale form.
 
 
 def _error(status, message):
@@ -137,19 +153,27 @@ def create_app(settings, *, agent=run_agent, reader=read_file, writer=write_text
     def _checked_run(run_id, token):
         run = store.get(run_id)
         if run is None:
-            return None, HTMLResponse(message_page('This review does not exist.'), status_code=404)
+            return None, _html(message_page('This review does not exist.'), 404)
         problem = store.check_token(run, token, now())
         if problem:
-            return None, HTMLResponse(message_page(problem), status_code=403)
+            return None, _html(message_page(problem), 403)
         return run, None
 
     @app.get('/review/{run_id}', response_class=HTMLResponse)
-    def review(run_id: int, t: str = ''):
+    def review(run_id: int, t: str = '', n: str = ''):
         run, refused = _checked_run(run_id, t)
         if refused:
             return refused
-        locked = MESSAGES[run['language']]['locked'] if run['locked'] and not run['decision'] else None
-        return HTMLResponse(render_review(run, token=t, message=locked))
+        if run['locked'] and not run['decision']:
+            return _html(render_review(run, token=t, message=MESSAGES[run['language']]['locked']))
+        note = NOTES[run['language']].get(n) if run['decision'] else None  # Only known codes: no injection.
+        return _html(render_review(run, token=t, message=note, ok=bool(note)))
+
+    @app.get('/review/{run_id}/decision', response_class=HTMLResponse)
+    def decision_page_reloaded(run_id: int):
+        """A phone going 'back' or reloading after a decision lands here: explain instead of a raw 405 error."""
+        return _html(message_page('Rouvrez le lien de l’alerte pour voir ce décompte. / '
+                                  'Open the link from the alert again to see this décompte.'))
 
     @app.get('/review/{run_id}/file')
     def original_file(run_id: int, t: str = ''):
@@ -172,7 +196,7 @@ def create_app(settings, *, agent=run_agent, reader=read_file, writer=write_text
         if refused:
             return refused
         text = MESSAGES[run['language']]
-        show = lambda message, ok=False: HTMLResponse(render_review(store.get(run_id), token=t, message=message, ok=ok))
+        show = lambda message, ok=False: _html(render_review(store.get(run_id), token=t, message=message, ok=ok))
         if run['decision']:
             return show(text['already'])
         if run['locked']:
@@ -190,8 +214,10 @@ def create_app(settings, *, agent=run_agent, reader=read_file, writer=write_text
         try:
             note = history_saver(settings, store.get(run_id))
         except Exception:
-            note = 'Public history not updated (database unavailable).'
-        return show(note, ok=True)
+            note = 'db_down'
+        # Post/Redirect/Get: going back or reloading never re-sends the form.
+        return RedirectResponse(f'/review/{run_id}?t={quote(t)}&n={quote(str(note))}', status_code=303,
+                                headers=NO_STORE)
 
     return app
 

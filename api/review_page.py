@@ -44,6 +44,11 @@ CHECK_NAMES = {'fr': {'retention': 'retenue de garantie', 'net': 'net HT', 'vat'
                       'contract_ceiling': 'plafond du marché'},
                'en': {'retention': 'retention', 'net': 'net HT', 'vat': 'VAT', 'ttc': 'TTC', 'cumulative': 'cumulative',
                       'history': 'history (continuity + numbers)', 'contract_ceiling': 'contract ceiling'}}
+SOURCES_FR = {'fixed layout': 'emplacement fixe', 'found by AI': 'trouvé par l’IA',
+              'edited by reviewer': 'modifié par le contrôleur', 'PDF text (AI located)': 'texte PDF (repéré par l’IA)',
+              'read by AI from image': 'lu par l’IA sur la photo', 'PDF text': 'texte PDF',
+              'AI vision': 'lecture IA de l’image', 'PDF text (saved)': 'texte PDF (réponse enregistrée)',
+              'AI vision (saved)': 'lecture IA (réponse enregistrée)'}
 STATUS = {'fr': {'OK': '✅ Conforme', 'REVIEW': '⚠️ À vérifier', 'WARNING': '⚠️ Attention', 'SKIPPED': '⏭️ Non vérifié'},
           'en': {'OK': '✅ OK', 'REVIEW': '⚠️ Review', 'WARNING': '⚠️ Warning', 'SKIPPED': '⏭️ Skipped'}}
 STYLE = ('body{font-family:system-ui,sans-serif;margin:0 auto;max-width:720px;padding:12px;line-height:1.4;color:#1a1a1a}'
@@ -57,6 +62,10 @@ STYLE = ('body{font-family:system-ui,sans-serif;margin:0 auto;max-width:720px;pa
 
 def _lang(run):
     return 'fr' if run['language'] == 'fr' else 'en'
+
+
+def _source(text, lang):
+    return SOURCES_FR.get(text, text) if lang == 'fr' else text
 
 
 def page(title, body):
@@ -73,7 +82,7 @@ def timeline(run):
     t, lang = TEXT[_lang(run)], _lang(run)
     name = lambda check: CHECK_NAMES[lang].get(check, check)
     steps = [t['received'].format(sender=run['sender'], when=f'{run["created_at"]:%Y-%m-%d %H:%M}'),
-             t['read'].format(method=run['read_method'])]
+             t['read'].format(method=_source(run['read_method'], lang))]
     ai_ran = [name(s.check_id) for s in run['trace'] if s.who == 'AI' and s.action == 'ran']
     python_ran = [name(s.check_id) for s in run['trace'] if s.who == 'Python' and s.action == 'ran']
     if ai_ran:
@@ -103,7 +112,7 @@ def _values_table(run):
         label = (FIELDS_FR if lang == 'fr' else LABELS)[field] + (t['uncertain'] if v.uncertain else '')
         value = t['not_found'] if v.value is None else format_amount(v.value, lang)
         rows.append(f'<tr><td>{escape(label)}</td><td>{escape(value)}</td><td>{escape(v.cell or "")}</td>'
-                    f'<td>{escape(v.source)}</td></tr>')
+                    f'<td>{escape(_source(v.source, lang))}</td></tr>')
     return (f'<table><tr><th>{t["field"]}</th><th>{t["amount"]}</th><th>{t["cell"]}</th><th>{t["source"]}</th></tr>'
             + ''.join(rows) + '</table>')
 

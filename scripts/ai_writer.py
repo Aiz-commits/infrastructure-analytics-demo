@@ -26,6 +26,7 @@ EVIDENCE_FR = [('skipped — no previous décompte', 'non vérifié — pas de d
                ('previous cumulative HT', 'cumul précédent HT'), ('cumulative HT', 'cumul HT'),
                ('retention', 'retenue'), ('VAT', 'TVA'), ('projects', 'projets'), (' and ', ' et '),
                ('cell ', 'cellule ')]
+_EN_NUMBER = re.compile(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+')
 SEVERITY_WORDS = re.compile(r'\b(WARNING|REVIEW|SKIPPED)\b')
 
 
@@ -42,7 +43,14 @@ def _evidence(finding, language):
     if language == 'fr':
         for english, french in EVIDENCE_FR:
             text = text.replace(english, french)
+        text = _EN_NUMBER.sub(_fr_number, text)
     return text
+
+
+def _fr_number(match):
+    """'5,400,000.00' -> '5 400 000,00'; '80.84' -> '80,84' (cell names like D37 have no separators)."""
+    whole, _, decimals = match.group().partition('.')
+    return whole.replace(',', ' ') + (f',{decimals}' if decimals else '')
 
 
 def findings_json(findings, project='', number=None, language='en'):

@@ -47,7 +47,7 @@ class Fakes:
 
     def history(self, settings, run):
         self.saved.append(run['id'])
-        return 'Added to the public history.'
+        return 'added'
 
 
 @pytest.fixture
@@ -218,14 +218,14 @@ def test_save_public_only_bundled_and_strips_optional(tmp_path, fakes):
         decide(client, run_id, run_token)
     from scripts.agent_store import RunStore
     store = RunStore(tmp_path / 'agent_runs.sqlite')
-    assert save_public(settings, store.get(own_id)) == 'Kept on this PC (not a bundled example).'
-    assert save_public(settings, store.get(bundled_id)) == 'Added to the public history.'
+    assert save_public(settings, store.get(own_id)) == 'own_file'
+    assert save_public(settings, store.get(bundled_id)) == 'added'
     with get_engine(url).connect() as conn:
         row = conn.execute(select(runs.c.read_method, runs.c.decision)).one()
         ids = [r[0] for r in conn.execute(select(findings_table.c.check_id))]
     assert tuple(row) == ('fixed layout via email', 'Approved') and 'contract_ceiling' not in ids and 'vat' in ids
     broken = Settings(KEY, PIN, frozenset({'x@y.z'}), 'http://pc', None, 'postgresql://u:p@127.0.0.1:1/db', tmp_path)
-    assert save_public(broken, store.get(bundled_id)) == 'Public history not updated (database unavailable).'
+    assert save_public(broken, store.get(bundled_id)) == 'db_down'
 
 
 def test_intake_runs_in_worker_thread_not_event_loop(tmp_path, fakes):
@@ -242,3 +242,43 @@ def test_original_file_opens_on_phone(tmp_path, fakes):
     assert response.headers['content-type'].startswith('application/vnd.openxmlformats-officedocument.spreadsheetml')
     assert response.headers['content-disposition'] == 'inline; filename="decompte.xlsx"'
     assert response.headers['cache-control'] == 'no-store'
+
+
+def test_success_redirects_to_review_page_with_french_note(tmp_path, fakes):
+    client = make_client(tmp_path, fakes)
+    run_id, token = review_link(intake(client))
+    response = decide_raw = client.post(f'/review/{run_id}/decision', data={'t': token, 'decision': 'Approved',
+                                                                            'pin': PIN}, follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers['location'] == f'/review/{run_id}?t={token}&n=added'
+    page = client.get(response.headers['location'])
+    assert 'Ajouté à l’historique public.' in page.text and 'Approuvé' in page.text
+
+
+def test_get_on_decision_url_is_a_friendly_page(tmp_path, fakes):
+    client = make_client(tmp_path, fakes)
+    run_id, _ = review_link(intake(client))
+    response = client.get(f'/review/{run_id}/decision')
+    assert response.status_code == 200 and 'detail' not in response.text
+    assert 'Rouvrez' in response.text
+
+
+def test_review_pages_are_not_cached(tmp_path, fakes):
+    client = make_client(tmp_path, fakes)
+    run_id, token = review_link(intake(client))
+    assert client.get(f'/review/{run_id}', params={'t': token}).headers['cache-control'] == 'no-store'
+    assert decide(client, run_id, token, pin='000000').headers['cache-control'] == 'no-store'
+
+
+def test_french_page_has_no_english_labels(tmp_path, fakes):
+    client = make_client(tmp_path, fakes)
+    run_id, token = review_link(intake(client))
+    page = client.get(f'/review/{run_id}', params={'t': token}).text
+    assert 'fixed layout' not in page and 'emplacement fixe' in page
+
+
+def test_unknown_note_code_is_ignored(tmp_path, fakes):
+    client = make_client(tmp_path, fakes)
+    run_id, token = review_link(intake(client))
+    page = client.get(f'/review/{run_id}', params={'t': token, 'n': '<script>'}).text
+    assert '<script>' not in page
