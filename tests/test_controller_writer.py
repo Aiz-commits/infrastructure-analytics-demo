@@ -157,3 +157,11 @@ def test_contract_ceiling_has_french_title_and_evidence():
     finding = check_contract_ceiling(from_extractor(extract_decompte(EXAMPLES_DIR / 'DEMO_DP_N5.xlsx')), POLICY)
     text = findings_json([finding], language='fr')
     assert 'Plafond du marché' in text and 'du marché TTC' in text and 'Contract ceiling' not in text
+
+
+def test_french_evidence_uses_french_number_format():
+    from scripts.ai_writer import _evidence
+    from scripts.controller_checks import Finding
+    finding = Finding('contract_ceiling', 'OK', 't', {}, None, '80.84 % of contract TTC 5,400,000.00; cumulative HT B37')
+    assert _evidence(finding, 'fr') == '80,84 % du marché TTC 5 400 000,00; cumul HT B37'
+    assert _evidence(finding, 'en') == finding.evidence
