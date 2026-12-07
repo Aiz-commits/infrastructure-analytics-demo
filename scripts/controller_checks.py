@@ -3,6 +3,7 @@ import json
 import re
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from .bpu_lines import read_workbook_lines
 from .decompte_extractor import extract_decompte
 from .policy import ROOT, amount, expected_amounts
 
@@ -40,6 +41,7 @@ class Statement:
     project: str
     number: int | None
     values: dict
+    lines: tuple = ()  # Phase 4: bpu_lines.Line rows, read from Excel only.
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,12 @@ def from_extractor(record):
     return Statement(record['Project'], record['Statement number'], values)
 
 
+def from_workbook(data, policy=None):
+    """Fixed-layout read of an Excel décompte: the totals plus the line table (Phase 4)."""
+    record = extract_decompte(data, policy=policy)
+    return replace(from_extractor(record), lines=read_workbook_lines(data, record['Source worksheet']))
+
+
 def apply_edits(statement, edits, *, project=None, number=None):
     values = dict(statement.values)
     for field, value in edits.items():
@@ -70,8 +78,8 @@ def apply_edits(statement, edits, *, project=None, number=None):
         value = None if value is None else amount(value)
         if value != old.value:
             values[field] = ReadValue(field, value, old.cell, SOURCE_EDITED, False)
-    return Statement(statement.project if project is None else project,
-                     statement.number if number is None else number, values)
+    return replace(statement, project=statement.project if project is None else project,
+                   number=statement.number if number is None else number, values=values)
 
 
 def parse_edits(raw_values):

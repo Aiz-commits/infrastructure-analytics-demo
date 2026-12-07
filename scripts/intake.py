@@ -3,9 +3,8 @@ No Streamlit here: the local API and the app's cached PDF/photo reader both use 
 import hashlib
 from dataclasses import dataclass
 from .ai_reader import read_with_ai
-from .controller_checks import (AI_SOURCES, EXAMPLES_DIR, HISTORY_DIR, SAVED_ANSWER_FILES, from_extractor,
+from .controller_checks import (AI_SOURCES, EXAMPLES_DIR, HISTORY_DIR, SAVED_ANSWER_FILES, from_workbook,
                                 load_saved_answer)
-from .decompte_extractor import extract_decompte
 from .documents import MIME, check_limits, detect_kind
 from .pdf_reader import read_pdf_with_ai, trace_pdf
 from .policy import load_policy
@@ -68,7 +67,7 @@ def _read_workbook(data, api_key):
     except ValueError as error:
         raise IntakeError(str(error), 422) from error
     try:
-        return from_extractor(extract_decompte(data, policy=load_policy())), 'fixed layout'
+        return from_workbook(data, policy=load_policy()), 'fixed layout'
     except ValueError:
         pass
     if not api_key:
