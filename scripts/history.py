@@ -53,7 +53,8 @@ findings_table = Table(
 # Shared by the live and portfolio findings views, so Power BI groups both the same way.
 CHECK_GROUP_SQL = ("CASE WHEN {col} LIKE 'missing:%' THEN 'missing value' "
                    "WHEN {col} LIKE 'uncertain:%' THEN 'uncertain label' "
-                   "WHEN {col} IN ('continuity', 'sequence') THEN {col} ELSE 'arithmetic' END")
+                   "WHEN {col} IN ('continuity', 'sequence') THEN {col} "
+                   "WHEN {col} LIKE 'bpu%' THEN 'price list' ELSE 'arithmetic' END")
 MINUTES_SQL = {'postgresql': 'EXTRACT(EPOCH FROM (decided_at - opened_at)) / 60.0',
                'sqlite': '(julianday(decided_at) - julianday(opened_at)) * 1440.0'}
 # Power BI view contract: new columns are only ever appended (Postgres CREATE OR REPLACE VIEW rule).
