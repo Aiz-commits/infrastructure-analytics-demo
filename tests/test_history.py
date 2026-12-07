@@ -170,3 +170,11 @@ def test_old_database_gets_opened_at(tmp_path):
     ensure_schema(engine)
     with engine.connect() as conn:
         assert 'minutes_to_decision' in conn.execute(text('SELECT * FROM v_controller_decisions')).keys()
+
+
+def test_findings_view_price_list_group(engine, n5):
+    statement, findings = n5
+    save_run(engine, record(), statement, findings)
+    with engine.connect() as conn:
+        groups = dict(conn.execute(text('SELECT check_id, check_group FROM v_controller_findings')).all())
+    assert groups['bpu_price'] == groups['bpu_total'] == 'price list' and groups['retention'] == 'arithmetic'

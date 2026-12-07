@@ -41,9 +41,10 @@ TEXT = {
 }
 CHECK_NAMES = {'fr': {'retention': 'retenue de garantie', 'net': 'net HT', 'vat': 'TVA', 'ttc': 'TTC',
                       'cumulative': 'cumul', 'history': 'historique (continuité + numéros)',
-                      'contract_ceiling': 'plafond du marché'},
+                      'contract_ceiling': 'plafond du marché', 'bpu': 'BPU (prix et quantités)'},
                'en': {'retention': 'retention', 'net': 'net HT', 'vat': 'VAT', 'ttc': 'TTC', 'cumulative': 'cumulative',
-                      'history': 'history (continuity + numbers)', 'contract_ceiling': 'contract ceiling'}}
+                      'history': 'history (continuity + numbers)', 'contract_ceiling': 'contract ceiling',
+                      'bpu': 'price list (BPU)'}}
 SOURCES_FR = {'fixed layout': 'emplacement fixe', 'found by AI': 'trouvé par l’IA',
               'edited by reviewer': 'modifié par le contrôleur', 'PDF text (AI located)': 'texte PDF (repéré par l’IA)',
               'read by AI from image': 'lu par l’IA sur la photo', 'PDF text': 'texte PDF',

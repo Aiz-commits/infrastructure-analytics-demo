@@ -12,7 +12,10 @@ TITLES_FR = {'retention': 'Retenue de garantie', 'net': 'Net HT = travaux − re
              'ttc': 'TTC = net HT + TVA', 'cumulative': 'Cumul HT = cumul précédent + travaux du mois',
              'continuity': 'Continuité avec le décompte précédent', 'sequence': 'Suite des numéros de décompte',
              'missing': 'Valeur non trouvée dans le fichier', 'uncertain': 'Libellé incertain pour une valeur lue',
-             'contract_ceiling': 'Plafond du marché (cumul TTC ≤ montant du marché)'}
+             'contract_ceiling': 'Plafond du marché (cumul TTC ≤ montant du marché)',
+             'bpu_price': 'Prix unitaires conformes au BPU', 'bpu_quantity': 'Quantités dans les limites du marché',
+             'bpu_line_amounts': 'Montants des lignes = quantité × prix',
+             'bpu_total': 'Total des lignes = travaux du mois'}
 FIELDS_FR = {'works': 'travaux du mois HT', 'previous': 'cumul précédent HT', 'cumulative': 'cumul HT',
              'retention': 'retenue', 'net': 'net HT', 'vat': 'TVA', 'ttc': 'total TTC'}
 # English evidence phrases -> French, longest first so "previous cumulative HT" wins over "cumulative HT".
@@ -26,6 +29,20 @@ EVIDENCE_FR = [('skipped — no previous décompte', 'non vérifié — pas de d
                ('previous cumulative HT', 'cumul précédent HT'), ('cumulative HT', 'cumul HT'),
                ('retention', 'retenue'), ('VAT', 'TVA'), ('projects', 'projets'), (' and ', ' et '),
                ('cell ', 'cellule ')]
+# Phase 4 evidence (bpu_* findings only), applied in this order.
+BPU_EVIDENCE_FR = [
+    ('no line table (lines are only read from Excel files in this demo)',
+     'pas de tableau de lignes (lignes lues uniquement dans les fichiers Excel dans cette démo)'),
+    ('no price list for project', 'pas de bordereau de prix pour le projet'),
+    ('no readable unit price', 'aucun prix unitaire lisible'), ('no readable quantity', 'aucune quantité lisible'),
+    ('no line with readable quantity, price and amount', 'aucune ligne lisible (quantité, prix et montant)'),
+    ('missing works of month HT', 'travaux du mois HT manquants'), ('every line checked', 'toutes les lignes vérifiées'),
+    ('code not in the BPU', 'code absent du BPU'), ('code missing', 'code manquant'),
+    ('unreadable quantity', 'quantité illisible'), ('unreadable unit price', 'prix unitaire illisible'),
+    ('unreadable amount', 'montant illisible'), ('lines total', 'total des lignes'),
+    ('works of month HT', 'travaux du mois HT'), ('billed', 'facturé'), ('expected', 'attendu'),
+    ('amount ', 'montant '), ('cumulative ', 'cumul '), ('> contract', '> marché'), ('rows ', 'lignes '),
+    ('row ', 'ligne '), (': ', ' : '), ('; ', ' ; ')]
 _EN_NUMBER = re.compile(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+')
 SEVERITY_WORDS = re.compile(r'\b(WARNING|REVIEW|SKIPPED)\b')
 
@@ -41,7 +58,7 @@ class Texts:
 def _evidence(finding, language):
     text = finding.evidence
     if language == 'fr':
-        for english, french in EVIDENCE_FR:
+        for english, french in (BPU_EVIDENCE_FR if finding.id.startswith('bpu_') else EVIDENCE_FR):
             text = text.replace(english, french)
         text = _EN_NUMBER.sub(_fr_number, text)
     return text
@@ -107,6 +124,9 @@ def _label(finding, language):
     if language != 'fr':
         return finding.title
     kind, _, field = finding.id.partition(':')
+    if kind.startswith('bpu_'):
+        skipped = f' — non vérifié : {_evidence(finding, language)}' if finding.severity == 'SKIPPED' else ''
+        return TITLES_FR[kind] + skipped
     title, pct = finding.title, re.search(r'\d+%', finding.title)
     if kind == 'retention' and pct:
         base = f'Retenue de garantie {pct.group()} des travaux'
@@ -140,6 +160,8 @@ def _line(finding, language, with_evidence):
                     f'difference {format_amount(finding.difference, language)} DH')
     else:
         text = _label(finding, language)
+    if finding.id.startswith('bpu_') and finding.severity == 'REVIEW':  # name the lines, also to the contractor
+        return f'- {text} ({_evidence(finding, language)})'
     return f'- {text}' + (f' ({finding.evidence})' if with_evidence and language == 'en' and finding.evidence else '')
 
 

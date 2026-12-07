@@ -1,0 +1,9 @@
+Code,Designation,Unit,Contract quantity,Unit price HT
+DEMO-VR-01,Road excavation,m3,1200,85.00
+DEMO-VR-02,Road foundation layer,m3,900,180.00
+DEMO-VR-03,Asphalt surfacing,m2,6000,145.00
+DEMO-EP-01,Stormwater pipes,ml,800,950.00
+DEMO-EP-02,Drainage manholes,U,25,6500.00
+DEMO-EU-01,Wastewater pipes,ml,650,780.00
+DEMO-EU-02,Inspection chambers,U,20,4800.00
+DEMO-GC-01,Concrete kerbs,ml,2400,210.00

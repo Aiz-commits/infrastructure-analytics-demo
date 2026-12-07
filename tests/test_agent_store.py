@@ -116,3 +116,30 @@ def test_five_wrong_pins_lock(tmp_path):
 def test_survives_restart(tmp_path):
     run_id, _ = create(RunStore(tmp_path / 'runs.sqlite'))
     assert RunStore(tmp_path / 'runs.sqlite').get(run_id)['file_name'] == 'D5.xlsx'
+
+
+def test_store_round_trips_lines(tmp_path):
+    from dataclasses import replace
+    from scripts.bpu_lines import Line
+    statement = replace(sample()[0], lines=(
+        Line(10, 'DEMO-VR-01', 'Road excavation', 'm3', Decimal('750'), Decimal('100'), Decimal('85.00'),
+             Decimal('8500.00')),
+        Line(11, '', '', '', None, Decimal('2.5'), None, None)))
+    store = RunStore(tmp_path / 'runs.sqlite')
+    run_id, _ = create(store, statement=statement)
+    assert store.get(run_id)['statement'] == statement
+
+
+def test_store_old_rows_load_without_lines(tmp_path):
+    from scripts.agent_store import _load_statement
+    old = '{"project": "P", "number": 1, "values": {}}'
+    assert _load_statement(old).lines == ()
+
+
+def test_store_closes_connections(tmp_path):
+    import os
+    store = RunStore(tmp_path / 'runs.sqlite')
+    run_id, _ = create(store)
+    store.get(run_id)
+    store.decide(run_id, 'Approved', NOW)
+    os.remove(tmp_path / 'runs.sqlite')  # Windows refuses while a sqlite connection is still open.

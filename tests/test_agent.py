@@ -49,8 +49,9 @@ def test_guard_adds_skipped_history():
 
 def test_optional_ceiling_kept_and_ordered_last():
     result = run_agent(n5(), POLICY, 'key', ask=scripted(['check_contract_ceiling'] + ALL_CORE, ['finish']))
-    assert result.findings[-1].id == 'contract_ceiling'
-    assert result.findings[:-1] == expected_n5()
+    ids = [f.id for f in result.findings]
+    assert ids.index('contract_ceiling') == ids.index('bpu_price') - 1  # after the core checks, before BPU
+    assert [f for f in result.findings if f.id != 'contract_ceiling'] == expected_n5()
 
 
 def test_args_ignored_and_duplicates_run_once():
@@ -104,7 +105,7 @@ def test_missing_values_still_warned_by_python():
 
 def test_declarations_have_no_check_parameters():
     names = {d['name'] for d in TOOL_DECLARATIONS}
-    assert names == set(ALL_CORE) | {'check_contract_ceiling', 'finish'}
+    assert names == set(ALL_CORE) | {'check_contract_ceiling', 'check_bpu', 'finish'}
     assert all('parameters' not in d for d in TOOL_DECLARATIONS if d['name'] != 'finish')
 
 
@@ -121,3 +122,43 @@ def test_time_budget_stops_ai_and_guard_completes():
     assert len(ask.asked) <= 3
     assert TraceStep('Python', 'AI took too long — the guard completes the checks', None, '') in result.trace
     assert result.findings == expected_n5()
+
+
+# ---- Phase 4: BPU tool and guard ----------------------------------------------------------------------------
+from dataclasses import replace  # noqa: E402
+from scripts.bpu_lines import Line  # noqa: E402
+
+BPU_IDS = ['bpu_price', 'bpu_quantity', 'bpu_line_amounts', 'bpu_total']
+
+
+def n5_with_lines():
+    line = Line(10, 'DEMO-VR-01', 'Road excavation', 'm3', Decimal('750'), Decimal('100'), Decimal('85.00'),
+                Decimal('8500.00'))
+    return replace(n5(), lines=(line,))
+
+
+def test_agent_runs_bpu_tool():
+    result = run_agent(n5_with_lines(), POLICY, 'key', ask=scripted(ALL_CORE + ['check_bpu'], ['finish']))
+    assert TraceStep('AI', 'ran', 'bpu', '') in result.trace
+    assert [f.id for f in result.findings if f.id.startswith('bpu_')] == BPU_IDS
+    assert not [s for s in result.trace if s.who == 'guard']
+
+
+def test_guard_adds_bpu_when_lines():
+    result = run_agent(n5_with_lines(), POLICY, 'key', ask=scripted(ALL_CORE, ['finish']))
+    assert TraceStep('guard', 'added', 'bpu', 'the AI did not run this core check') in result.trace
+
+
+def test_no_lines_bpu_run_by_python():
+    result = run_agent(n5(), POLICY, 'key', ask=scripted(ALL_CORE, ['finish']))
+    assert TraceStep('Python', 'ran', 'bpu', '') in result.trace
+    assert {f.severity for f in result.findings if f.id.startswith('bpu_')} == {'SKIPPED'}
+
+
+def test_bpu_tool_declared():
+    assert 'check_bpu' in [d['name'] for d in TOOL_DECLARATIONS]
+
+
+def test_prompt_tells_ai_about_lines():
+    from scripts.agent import build_prompt
+    assert 'Work lines: 1' in build_prompt(n5_with_lines()) and 'Work lines: none' in build_prompt(n5())

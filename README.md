@@ -118,6 +118,26 @@ or reject on the phone with a PIN. Nothing is emailed or paid automatically.
 - **Runs on your PC only.** The live Streamlit site is unchanged; approvals of the bundled demo
   files also appear in its public history, marked "via email".
 
+## Phase 4 — contract price list (BPU) checks
+
+Each work line of an Excel décompte is compared with the contract's synthetic price list
+(`contract/DEMO_BPU.csv`, Bordereau des Prix Unitaires). Python runs four checks:
+
+1. **Unit prices match the BPU** — a price above (or below) the contract price, or a code not in the BPU, is flagged.
+2. **Quantities within the contract** — previous cumulative + this month must not exceed the contract quantity.
+3. **Line amounts = quantity × price.**
+4. **Lines add up to works of the month.**
+
+- **Where the lines are:** the `DP` sheet, header `Code` in A9, one line per row from row 10 to 35
+  (code, designation, unit, previous cumulative qty, month qty, unit price HT, amount HT). Totals stay on row 37.
+- **Excel only:** PDFs and photos keep working; their BPU checks show as skipped, with the reason.
+- **Try it:** *Try example: DEMO_DP_N5* has two planted BPU problems — one line billed 5 % above the BPU and one
+  line past its contract quantity — next to the two older planted problems (continuity, VAT). The arithmetic of
+  every line is right: the prices are what is wrong.
+- **Everywhere:** the checks appear in the app, the French memo and email (naming the lines), the Phase 3 agent
+  (tool `check_bpu`; the guard adds it when the file has lines), the phone review page and the public history
+  (Power BI group "price list"). The generated portfolio data is unchanged.
+
 ## Power BI management dashboard
 
 A 4-page Power BI report built on SQL views. Streamlit stays the working tool; Power BI is the

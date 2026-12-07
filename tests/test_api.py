@@ -282,3 +282,9 @@ def test_unknown_note_code_is_ignored(tmp_path, fakes):
     run_id, token = review_link(intake(client))
     page = client.get(f'/review/{run_id}', params={'t': token, 'n': '<script>'}).text
     assert '<script>' not in page
+
+
+def test_review_page_names_bpu_check():
+    from api.review_page import CHECK_NAMES
+    assert CHECK_NAMES['fr']['bpu'] == 'BPU (prix et quantités)'
+    assert CHECK_NAMES['en']['bpu'] == 'price list (BPU)'

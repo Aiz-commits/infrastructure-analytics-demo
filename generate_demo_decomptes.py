@@ -61,6 +61,24 @@ def controller_example_values(policy):
             'ttc': amount(expected['Net HT'] + vat)}
 
 
+LINE_HEADERS = ('Code', 'Désignation', 'Unité', 'Qté cumulée précédente', 'Qté du mois', 'Prix unitaire HT',
+                'Montant du mois HT')
+
+
+def controller_example_lines():
+    """D5 work lines (code, designation, unit, previous qty, month qty, billed unit price); they total 900,000.00 DH.
+    Previous quantities follow scripts/demo_technical.csv 'Cumul D4'. Two planted BPU problems: DEMO-EP-01 billed
+    997.50 instead of the BPU's 950.00 (+5 %), and DEMO-EP-02 reaching 27 units on a 25-unit contract."""
+    return [('DEMO-VR-01', 'Road excavation', 'm3', 750, 300, 85.00),
+            ('DEMO-VR-02', 'Road foundation layer', 'm3', 750, 120, 180.00),
+            ('DEMO-VR-03', 'Asphalt surfacing', 'm2', 1500, 2160, 145.00),
+            ('DEMO-EP-01', 'Stormwater pipes', 'ml', 550, 200, 997.50),
+            ('DEMO-EP-02', 'Drainage manholes', 'U', 18, 9, 6500.00),
+            ('DEMO-EU-01', 'Wastewater pipes', 'ml', 450, 150, 780.00),
+            ('DEMO-EU-02', 'Inspection chambers', 'U', 14, 5, 4800.00),
+            ('DEMO-GC-01', 'Concrete kerbs', 'ml', 600, 670, 210.00)]
+
+
 TABLE_HEADERS = (('cumulative', 'Cumul actuel HT'), ('previous', 'Cumul précédent HT'), ('works', 'Travaux du mois HT'))
 SUMMARY_LINES = (('retention', 'Retenue de garantie 10%'), ('net', 'Net HT'), ('vat', 'TVA 20%'), ('ttc', 'Total TTC'))
 DOCUMENT_HEADER = ('DEMO PROJECT - DECOMPTE D5', 'SYNTHETIC DATA - FOR DEMONSTRATION ONLY',
@@ -174,6 +192,11 @@ def generate_controller_examples(folder, policy=None):
     paths = []
     workbook = Workbook()
     sheet = _identity_sheet(workbook, 'DP')
+    for column, header in enumerate(LINE_HEADERS, start=1):
+        sheet.cell(9, column, header)
+    for row, line in enumerate(controller_example_lines(), start=10):
+        for column, value in enumerate(line + (line[4] * line[5],), start=1):
+            sheet.cell(row, column, value)
     sheet['A39'] = 'Retenue de Garantie'
     for cell, field in {'B37': 'cumulative', 'C37': 'previous', 'D37': 'works', 'D39': 'retention',
                         'D44': 'net', 'D45': 'vat', 'D46': 'ttc'}.items():

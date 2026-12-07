@@ -8,9 +8,10 @@ import pandas as pd
 import streamlit as st
 from scripts.ai_reader import read_with_ai
 from scripts.ai_writer import Texts, findings_json, write_texts
+from scripts.bpu import line_rows
 from scripts.audit import all_passed, audit_batch, display_frame
 from scripts.controller_checks import (AI_SOURCES, EXAMPLES_DIR, FIELDS, LABELS, SOURCE_AI, SOURCE_EDITED, SOURCE_PDF_TEXT,
-                                       SOURCE_VISION, apply_edits, from_extractor, parse_edits,
+                                       SOURCE_VISION, apply_edits, from_extractor, from_workbook, parse_edits,
                                        previous_from_history, review_count, run_checks)
 from scripts.controller_review import email_eml, memo_markdown, trail_row
 from scripts.decompte_extractor import extract_decompte
@@ -182,7 +183,7 @@ def read_workbook(source, key, allow_ai):
     data = source['data']
     workbook_bytes(data)
     try:
-        return from_extractor(extract_decompte(data, policy=policy)), None
+        return from_workbook(data, policy=policy), None
     except ValueError:
         pass
     if not allow_ai:
@@ -366,6 +367,10 @@ def controller_page():
     steps['Check'] = '⚠️' if review_count(findings) else '✅'
     st.subheader('Checks')
     st.dataframe(findings_frame(findings), hide_index=True, width='stretch')
+    lines = line_rows(statement, policy)
+    if lines:
+        st.subheader('Lines vs price list (BPU)')
+        st.dataframe(pd.DataFrame(lines), hide_index=True, width='stretch')
     texts, cache_key = None, (source['digest'], language)
     if key and allow_ai:
         failed = st.session_state.setdefault('ctrl_ai_failed', set())

@@ -129,7 +129,7 @@ SINGLE_CHECK_CASES = [
 @pytest.mark.parametrize('current,previous', SINGLE_CHECK_CASES)
 def test_run_checks_equals_sum_of_single_checks(current, previous):
     warnings, filled = value_warnings(current)
-    singles = sum((run_one_check(name, filled, POLICY, previous) for name in CORE_CHECKS), [])
+    singles = sum((run_one_check(name, filled, POLICY, previous) for name in CORE_CHECKS + ('bpu',)), [])
     assert run_checks(current, previous, POLICY) == warnings + singles
 
 
@@ -137,7 +137,7 @@ def test_n5_single_checks_match_run_checks():
     current = from_extractor(extract_decompte(EXAMPLES_DIR / 'DEMO_DP_N5.xlsx'))
     previous = previous_from_history(current)
     warnings, filled = value_warnings(current)
-    singles = sum((run_one_check(name, filled, POLICY, previous) for name in CORE_CHECKS), [])
+    singles = sum((run_one_check(name, filled, POLICY, previous) for name in CORE_CHECKS + ('bpu',)), [])
     assert run_checks(current, previous, POLICY) == warnings + singles
 
 

@@ -3,12 +3,14 @@ import hashlib
 import json
 import secrets
 import sqlite3
+from contextlib import closing, contextmanager
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from .agent import TraceStep
 from .ai_writer import Texts
+from .bpu_lines import Line
 from .controller_checks import Finding, ReadValue, Statement
 
 TOKEN_HOURS = 48
@@ -34,15 +36,21 @@ def _undecimal(value):
     return None if value is None else Decimal(value)
 
 
+_LINE_NUMBERS = ('previous_qty', 'month_qty', 'unit_price', 'amount')
+
+
 def _dump_statement(statement):
     return json.dumps({'project': statement.project, 'number': statement.number, 'values': {
-        f: {**asdict(v), 'value': _decimal(v.value)} for f, v in statement.values.items()}})
+        f: {**asdict(v), 'value': _decimal(v.value)} for f, v in statement.values.items()},
+        'lines': [{**asdict(line), **{k: _decimal(getattr(line, k)) for k in _LINE_NUMBERS}}
+                  for line in statement.lines]})
 
 
 def _load_statement(text):
     raw = json.loads(text)
     return Statement(raw['project'], raw['number'], {
-        f: ReadValue(**{**v, 'value': _undecimal(v['value'])}) for f, v in raw['values'].items()})
+        f: ReadValue(**{**v, 'value': _undecimal(v['value'])}) for f, v in raw['values'].items()},
+        tuple(Line(**{**line, **{k: _undecimal(line[k]) for k in _LINE_NUMBERS}}) for line in raw.get('lines', [])))
 
 
 def _dump_findings(findings):
@@ -63,10 +71,13 @@ class RunStore:
         with self._connect() as conn:
             conn.execute(SCHEMA)
 
+    @contextmanager
     def _connect(self):
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
+        """One transaction, then the connection is closed (sqlite3's own `with` only commits)."""
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            conn.row_factory = sqlite3.Row
+            with conn:
+                yield conn
 
     def create(self, *, file_name, data, sender, subject, statement, findings, trace, texts, language, read_method,
                needs_confirmation, ai_used_agent, now):
