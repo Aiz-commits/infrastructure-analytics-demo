@@ -17,6 +17,8 @@ TOOLS = {
                                  'cumulative and no missing statement numbers.'),
     'check_contract_ceiling': ('contract_ceiling', 'Optional: is the billed total (cumulative TTC) above the '
                                                    'contract value? Useful when the project is far along.'),
+    'check_bpu': ('bpu', 'Compare every line with the contract price list: unit prices, quantities, line amounts '
+                         'and their total.'),
 }
 TOOL_DECLARATIONS = [{'name': name, 'description': description} for name, (_, description) in TOOLS.items()] + [
     {'name': 'finish', 'description': 'Call when you have run every check this décompte needs.',
@@ -45,7 +47,8 @@ def build_prompt(statement, language='fr'):
                        for f in FIELDS)
     return (f'You are a junior auditor checking a construction progress statement (décompte).\n'
             f'Project: {statement.project or "unknown"}; statement number: {statement.number or "unknown"}.\n'
-            f'Values read from the document (DH):\n{values}\n\n'
+            f'Values read from the document (DH):\n{values}\n'
+            f'Work lines: {len(statement.lines) or "none"} (lines with contract price-list codes).\n\n'
             'Python already knows the contract value, the rates and the previous décomptes; the tools use them. '
             'Choose the checks this décompte needs and call them. Python runs each check and tells you the result. '
             'Never compute amounts yourself. When you are done, call finish with one sentence explaining any check '
@@ -103,10 +106,12 @@ def run_agent(statement, policy, api_key, *, ask=llm.ask_with_tools, previous_lo
         contents.append(_tool_results(parts))
     if not ai_used:
         trace.insert(0, TraceStep('Python', 'AI planner offline — all core checks run', None, ''))
-    for check in CORE_CHECKS:
+    for check in CORE_CHECKS + ('bpu',):
         if check not in results:
             run(check)
-            trace.append(TraceStep('guard', 'added', check, 'the AI did not run this core check') if ai_used
+            # BPU is core only when the file has lines; without lines Python runs it so the report says why.
+            core = check != 'bpu' or bool(filled.lines)
+            trace.append(TraceStep('guard', 'added', check, 'the AI did not run this core check') if ai_used and core
                          else TraceStep('Python', 'ran', check, ''))
     checked = sorted(sum(results.values(), []), key=lambda f: CHECK_ORDER.index(f.id))
     return AgentResult(warnings + checked, trace, ai_used)
