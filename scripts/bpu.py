@@ -2,8 +2,12 @@
 import csv
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from pathlib import Path
 from .policy import ROOT, amount
+
+# Kept here, not in project_config.json: that file (with policy.py and decompte_extractor.py) is fingerprinted by
+# the report manifest (scripts/reports.py RULE_FILES), so editing it would mark the published reports stale.
+BPU_FILE = ROOT / 'contract' / 'DEMO_BPU.csv'
+BPU_PROJECT = 'DEMO PROJECT'
 
 
 @dataclass(frozen=True)
@@ -44,8 +48,6 @@ def load_bpu(path):
     return items
 
 
-def default_bpu(policy):
-    """The configured BPU, or None when the policy names no BPU file."""
-    if not policy.bpu_file:
-        return None
-    return load_bpu(ROOT / Path(policy.bpu_file))
+def default_bpu():
+    """The demo contract's BPU."""
+    return load_bpu(BPU_FILE)

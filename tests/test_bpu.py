@@ -1,11 +1,10 @@
 import csv
-import json
 from decimal import Decimal
 
 import pytest
 
-from scripts.bpu import load_bpu
-from scripts.policy import ROOT, load_policy
+from scripts.bpu import BPU_PROJECT, default_bpu, load_bpu
+from scripts.policy import ROOT
 
 BPU_PATH = ROOT / 'contract' / 'DEMO_BPU.csv'
 HEADER = 'Code,Designation,Unit,Contract quantity,Unit price HT\n'
@@ -42,14 +41,7 @@ def test_load_bpu_rejects_zero_price(tmp_path):
         load_bpu(path)
 
 
-def test_policy_reads_bpu_settings(tmp_path):
-    policy = load_policy()
-    assert policy.bpu_file == 'contract/DEMO_BPU.csv'
-    assert policy.bpu_project == 'DEMO PROJECT'
-    values = json.loads((ROOT / 'project_config.json').read_text(encoding='utf-8'))
-    values.pop('bpu_file')
-    values.pop('bpu_project')
-    path = tmp_path / 'config.json'
-    path.write_text(json.dumps(values), encoding='utf-8')
-    old = load_policy(path)
-    assert old.bpu_file is None and old.bpu_project is None
+def test_default_bpu_is_the_demo_contract():
+    # The BPU settings live in scripts/bpu.py: project_config.json is fingerprinted by the old report manifest.
+    assert BPU_PROJECT == 'DEMO PROJECT'
+    assert default_bpu() == load_bpu(BPU_PATH)

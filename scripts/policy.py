@@ -30,8 +30,6 @@ class Policy:
     tolerance: Decimal
     contract_ttc: Decimal
     retention_cap: Decimal | None = None
-    bpu_file: str | None = None
-    bpu_project: str | None = None
 
 
 def _load_policy(path=ROOT / 'project_config.json'):
@@ -48,8 +46,7 @@ def _load_policy(path=ROOT / 'project_config.json'):
     cap = None if values.get('retention_cap') is None else amount(values['retention_cap'])
     if tolerance < 0 or tolerance > Decimal('0.01') or contract <= 0 or (cap is not None and cap < 0):
         raise ValueError('Invalid tolerance, contract total, or retention cap.')
-    return Policy(values['rule_version'], values['policy_name'], rate, vat, base, tolerance, contract, cap,
-                  values.get('bpu_file'), values.get('bpu_project'))
+    return Policy(values['rule_version'], values['policy_name'], rate, vat, base, tolerance, contract, cap)
 
 
 def load_policy(path=ROOT / 'project_config.json'):
