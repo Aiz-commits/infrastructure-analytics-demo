@@ -178,3 +178,11 @@ def test_not_a_pdf_upload():
     app = open_page(single=upload('x.pdf', b'hello'))
     assert not app.exception
     assert 'Unsupported file' in all_text(app)
+
+
+def test_upload_with_lines_shows_line_table():
+    from tests.test_bpu_lines import ROW, workbook_data
+    app = open_page(single=upload('DEMO_DP_N5.xlsx', workbook_data({10: ROW})))
+    assert not app.exception
+    assert any('BPU price' in frame.value.columns for frame in app.dataframe)
+    assert 'Lines vs price list (BPU)' in all_text(app)

@@ -165,3 +165,44 @@ def test_french_evidence_uses_french_number_format():
     finding = Finding('contract_ceiling', 'OK', 't', {}, None, '80.84 % of contract TTC 5,400,000.00; cumulative HT B37')
     assert _evidence(finding, 'fr') == '80,84 % du marché TTC 5 400 000,00; cumul HT B37'
     assert _evidence(finding, 'en') == finding.evidence
+
+
+# ---- Phase 4: BPU texts ------------------------------------------------------------------------------------
+from scripts.ai_writer import _evidence, _label, template_texts as _template  # noqa: E402
+from scripts.bpu import NO_LINES, TITLES as BPU_TITLES  # noqa: E402
+from scripts.controller_checks import Finding as _Finding  # noqa: E402
+
+BPU_FR = {'bpu_price': 'Prix unitaires conformes au BPU', 'bpu_quantity': 'Quantités dans les limites du marché',
+          'bpu_line_amounts': 'Montants des lignes = quantité × prix',
+          'bpu_total': 'Total des lignes = travaux du mois'}
+PRICE_REVIEW = _Finding('bpu_price', 'REVIEW', BPU_TITLES['bpu_price'], {}, Decimal('900.00'),
+                        'DEMO-VR-02 row 11: billed 189.00, BPU 180.00; DEMO-XX-99 row 12: code not in the BPU; '
+                        'row 13: code missing')
+
+
+def test_bpu_titles_in_french():
+    for check_id, french in BPU_FR.items():
+        assert _label(_Finding(check_id, 'OK', BPU_TITLES[check_id], {}, None, ''), 'fr') == french
+
+
+def test_bpu_evidence_in_french():
+    text = _evidence(PRICE_REVIEW, 'fr')
+    assert text == ('DEMO-VR-02 ligne 11 : facturé 189,00, BPU 180,00 ; DEMO-XX-99 ligne 12 : code absent du BPU ; '
+                    'ligne 13 : code manquant')
+    quantity = _Finding('bpu_quantity', 'REVIEW', '', {}, None, 'DEMO-EP-02 rows 10, 12: cumulative 28 > contract 25')
+    assert _evidence(quantity, 'fr') == 'DEMO-EP-02 lignes 10, 12 : cumul 28 > marché 25'
+
+
+def test_bpu_skip_reasons_in_french():
+    skipped = _Finding('bpu_price', 'SKIPPED', f'{BPU_TITLES["bpu_price"]} — skipped, {NO_LINES}', {}, None, NO_LINES)
+    assert _label(skipped, 'fr') == ('Prix unitaires conformes au BPU — non vérifié : pas de tableau de lignes '
+                                     '(lignes lues uniquement dans les fichiers Excel dans cette démo)')
+    other = 'no price list for project OTHER'
+    skipped = _Finding('bpu_total', 'SKIPPED', f'{BPU_TITLES["bpu_total"]} — skipped, {other}', {}, None, other)
+    assert _label(skipped, 'fr').endswith('non vérifié : pas de bordereau de prix pour le projet OTHER')
+
+
+def test_template_names_the_bpu_lines():
+    for language in ('fr', 'en'):
+        texts = _template([PRICE_REVIEW], language, project='DEMO PROJECT', number=5)
+        assert 'DEMO-VR-02' in texts.memo and 'DEMO-VR-02' in texts.email_body
