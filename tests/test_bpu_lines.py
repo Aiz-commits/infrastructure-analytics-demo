@@ -98,3 +98,10 @@ def test_value_warnings_keeps_lines():
 def test_intake_keeps_lines():
     from scripts.intake import read_file
     assert len(read_file(workbook_data({10: ROW}), None).statement.lines) == 1
+
+
+def test_ambiguous_thousands_text_is_unreadable():
+    # '1,234' could be 1234 (English thousands) or 1.234 (French decimal): never guess.
+    _, sheet = sheet_with({10: ROW[:3] + ('1,234', '1.234,5', '12,50', ROW[6])})
+    line = read_lines(sheet)[0]
+    assert (line.previous_qty, line.month_qty, line.unit_price) == (None, None, Decimal('12.50'))

@@ -173,3 +173,8 @@ def test_line_rows_status():
     rows = line_rows(statement(lines), POLICY, ITEMS)
     assert [r['Status'] for r in rows] == ['OK', 'price ≠ BPU', 'over contract qty']
     assert rows[0]['BPU price'] == Decimal('180.00') and rows[0]['Qty cumulative'] == Decimal('400')
+
+
+def test_line_rows_empty_for_project_without_price_list():
+    # The table must never judge another project's lines against the demo BPU.
+    assert line_rows(statement(OK_LINES, project='OTHER'), POLICY, ITEMS) == []

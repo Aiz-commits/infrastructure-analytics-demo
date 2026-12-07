@@ -367,9 +367,10 @@ def controller_page():
     steps['Check'] = '⚠️' if review_count(findings) else '✅'
     st.subheader('Checks')
     st.dataframe(findings_frame(findings), hide_index=True, width='stretch')
-    if statement.lines:
+    lines = line_rows(statement, policy)
+    if lines:
         st.subheader('Lines vs price list (BPU)')
-        st.dataframe(pd.DataFrame(line_rows(statement, policy)), hide_index=True, width='stretch')
+        st.dataframe(pd.DataFrame(lines), hide_index=True, width='stretch')
     texts, cache_key = None, (source['digest'], language)
     if key and allow_ai:
         failed = st.session_state.setdefault('ctrl_ai_failed', set())

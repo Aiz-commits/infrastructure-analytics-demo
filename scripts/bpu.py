@@ -165,7 +165,9 @@ def check_bpu(statement, policy, items=None):
 
 
 def line_rows(statement, policy, items=None):
-    """One row per line for the Streamlit table."""
+    """One row per line for the Streamlit table; none when the BPU checks are skipped (no lines, other project)."""
+    if _skip_reason(statement):
+        return []
     items = default_bpu() if items is None else items
     cumulative = _cumulative_by_code(statement.lines, items)
     rows = []

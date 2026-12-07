@@ -1,6 +1,7 @@
 """Phase 4: read the décompte line table (BPU codes) from the fixed Excel layout. No AI.
 
 Kept apart from decompte_extractor.py, which the report manifest fingerprints (scripts/reports.py RULE_FILES)."""
+import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from .policy import amount
@@ -25,7 +26,12 @@ def _number(value):
     """A non-negative Decimal, or None when the cell cannot be read. Never guessed."""
     if value is None or isinstance(value, bool):
         return None
-    text = str(value).strip().replace(' ', '').replace(' ', '').replace(',', '.')
+    text = str(value).strip().replace(' ', '').replace(' ', '')
+    if isinstance(value, str):
+        # '1.234,5' or '1,234' could be read two ways (thousands vs decimal mark): unreadable, never guessed.
+        if (',' in text and '.' in text) or re.fullmatch(r'\d+,\d{3}', text):
+            return None
+        text = text.replace(',', '.')
     try:
         result = Decimal(text)
     except InvalidOperation:
