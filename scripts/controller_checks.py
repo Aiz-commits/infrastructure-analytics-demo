@@ -3,6 +3,7 @@ import json
 import re
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from .bpu import check_bpu
 from .bpu_lines import read_workbook_lines
 from .decompte_extractor import extract_decompte
 from .policy import ROOT, amount, expected_amounts
@@ -19,7 +20,8 @@ SEVERITIES = ('OK', 'WARNING', 'REVIEW', 'SKIPPED')
 AI_SOURCES = (SOURCE_AI, SOURCE_PDF_TEXT, SOURCE_VISION)
 CORE_CHECKS = ('retention', 'net', 'vat', 'ttc', 'cumulative', 'history')  # Never skipped (Phase 3 guard).
 OPTIONAL_CHECKS = ('contract_ceiling',)
-CHECK_ORDER = ('retention', 'net', 'vat', 'ttc', 'cumulative', 'continuity', 'sequence', 'contract_ceiling')
+CHECK_ORDER = ('retention', 'net', 'vat', 'ttc', 'cumulative', 'continuity', 'sequence', 'contract_ceiling',
+               'bpu_price', 'bpu_quantity', 'bpu_line_amounts', 'bpu_total')
 EXAMPLES_DIR = ROOT / 'controller_examples'
 HISTORY_DIR = ROOT / 'demo_decomptes'
 NO_PREVIOUS = 'skipped — no previous décompte'
@@ -246,9 +248,13 @@ def run_one_check(name, current, policy, previous):
         return _history(current, previous, policy)
     if name == 'contract_ceiling':
         return [check_contract_ceiling(current, policy)]
+    if name == 'bpu':
+        return check_bpu(current, policy)
     return [_arithmetic_check(name, current, policy)]
 
 
-def run_checks(current, previous, policy):
+def run_checks(current, previous, policy, with_bpu=True):
+    """with_bpu=False keeps the generated portfolio (Power BI data) exactly as before Phase 4."""
     findings, current = value_warnings(current)
-    return findings + sum((run_one_check(name, current, policy, previous) for name in CORE_CHECKS), [])
+    names = CORE_CHECKS + (('bpu',) if with_bpu else ())
+    return findings + sum((run_one_check(name, current, policy, previous) for name in names), [])

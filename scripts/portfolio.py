@@ -181,7 +181,7 @@ def generate(policy=None, seed=SEED):
                 continue
             stated = _plant(kind, values, rng.choice(ERROR_AMOUNTS)) if kind else values
             current = _statement(project.project, number, stated)
-            checked = run_checks(current, previous_statement, policy)
+            checked = run_checks(current, previous_statement, policy, with_bpu=False)
             previous_statement = current
             billed += stated['ttc']
             month_end = project.start_date + timedelta(days=30 * number + rng.randint(0, 4))
