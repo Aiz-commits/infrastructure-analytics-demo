@@ -271,3 +271,21 @@ def test_prompt_keeps_site_photos_out_of_email(n5_findings):
     ask = FakeAsk(answer())
     write_texts(n5_findings + [SITE_GAP], 'en', POLICY, 'key', ask=ask)
     assert 'Never mention site photos in the email' in ask.prompts[0]
+
+
+def test_email_guard_runs_for_any_site_finding(n5_findings):
+    skipped = _Finding('site_progress', 'SKIPPED', SITE_TITLES['site_progress'], {}, None, 'no photo could be read')
+    ask = FakeAsk(answer(email_extra=' Photo needed.'), answer(email_extra=' Photo needed.'))
+    assert write_texts(n5_findings + [skipped], 'en', POLICY, 'key', ask=ask).ai_used is False
+
+
+def test_email_naming_a_site_only_zone_falls_back(n5_findings):
+    ask = FakeAsk(*[answer(memo_extra=' DEMO-GC-01.', email_extra=' Please justify DEMO-GC-01.')] * 2)
+    assert write_texts(n5_findings + [SITE_MISSING], 'en', POLICY, 'key', ask=ask).ai_used is False
+
+
+def test_email_may_name_a_zone_that_is_also_a_review_line(n5_findings):
+    site = _Finding('site_progress', 'WARNING', SITE_TITLES['site_progress'], {}, None,
+                    'DEMO-VR-02: billed 97 %, photo shows about 60 % — check this zone')
+    ask = FakeAsk(answer(memo_extra=' DEMO-VR-02.', email_extra=' Line DEMO-VR-02 price.'))
+    assert write_texts(n5_findings + [PRICE_REVIEW, site], 'en', POLICY, 'key', ask=ask).ai_used is True

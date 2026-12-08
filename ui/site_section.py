@@ -88,4 +88,7 @@ def site_section(statement, source, key, allow_ai, policy):
         st.caption(f'AI limit reached for this session ({AI_CALL_LIMIT} calls); some photos were not read.')
     if 'offline' in reasons:
         st.caption('AI is off (no key or privacy box not ticked): your photos were not read.')
-    return check_site(statement, photos, observations, items), photo_set_digest(photos)
+    findings = check_site(statement, photos, observations, items)
+    # The review key follows the readings too: photos read later (privacy box ticked) must not keep a stale memo.
+    state = photo_set_digest(photos) + repr([(f.id, f.severity, f.evidence) for f in findings])
+    return findings, hashlib.sha256(state.encode()).hexdigest()

@@ -247,16 +247,20 @@ def write_texts(findings, language, policy, api_key, ask=llm.ask_text, *, projec
         return fallback
     allowed = allowed_numbers(findings, policy, project, number)
     prompt = build_prompt(findings, language, project, number)
+    site = any(f.id.startswith('site_') for f in findings)
     site_warnings = [f for f in findings if f.id.startswith('site_') and f.severity == 'WARNING']
-    site, zones = bool(site_warnings), {code for f in site_warnings for code in _CODE.findall(f.evidence)}
+    zones = {code for f in site_warnings for code in _CODE.findall(f.evidence)}
+    review_codes = {code for f in findings if f.severity == 'REVIEW' for code in _CODE.findall(f.evidence)}
+    site_only = zones - review_codes  # a zone that is also a REVIEW line may be named to the contractor
     for _ in range(2):
         reply = ask(prompt, api_key)
         if reply is None:
             return fallback
         parts = parse_sections(reply)
         text = ' '.join(parts or ())
-        if parts and site and (SITE_WORDS.search(parts[1] + ' ' + parts[2]) or
-                               any(zone not in parts[0] for zone in zones)):
+        email = parts[1] + ' ' + parts[2] if parts else ''
+        if parts and site and (SITE_WORDS.search(email) or any(zone not in parts[0] for zone in zones)
+                               or any(zone in email for zone in site_only)):
             continue
         if parts and not unsupported_numbers(text, allowed, policy.tolerance) and not SEVERITY_WORDS.search(text):
             return Texts(*parts, True)
