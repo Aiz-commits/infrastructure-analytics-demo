@@ -186,3 +186,92 @@ def test_upload_with_lines_shows_line_table():
     assert not app.exception
     assert any('BPU price' in frame.value.columns for frame in app.dataframe)
     assert 'Lines vs price list (BPU)' in all_text(app)
+
+
+# ---- Phase 5: site photos ----------------------------------------------------------------------------------
+def email_body(app):
+    return [a.value for a in app.text_area if a.key.startswith('ctrl_body_')][0]
+
+
+def memo_text(app):
+    return [a.value for a in app.text_area if a.key.startswith('ctrl_memo_')][0]
+
+
+def test_d5_with_site_photos_one_click():
+    app = click(open_page(), 'ctrl_example_site')
+    assert not app.exception
+    text = all_text(app)
+    assert 'check this zone' in text and 'DEMO-GC-01' in text and 'not proof' in text
+    assert 'DEMO-EP-02' in memo_text(app) and 'DEMO-GC-01' in memo_text(app)
+    assert 'photo' not in email_body(app).lower()
+
+
+def test_plain_d5_example_has_no_site_findings():
+    app = click(open_page(), 'ctrl_example')
+    assert not app.exception
+    text = all_text(app)
+    assert 'check this zone' not in text and 'Every billed line has a site photo' not in text
+
+
+def test_switching_example_clears_site_photos():
+    app = click(click(open_page(), 'ctrl_example_site'), 'ctrl_example')
+    assert not app.exception
+    assert 'check this zone' not in all_text(app)
+
+
+def test_site_example_never_on_other_workbook():
+    from tests.test_bpu_lines import ROW, workbook_data
+    app = click(open_page(), 'ctrl_example_site')
+    other = upload('OTHER.xlsx', workbook_data({10: ROW}))
+
+    def uploader(*args, **kwargs):
+        return other if kwargs.get('key') == 'ctrl_upload' else None
+    with patch('streamlit.file_uploader', side_effect=uploader):
+        app.run(timeout=30)
+    assert not app.exception
+    assert 'Lines vs price list (BPU)' in all_text(app)
+    assert 'check this zone' not in all_text(app)
+
+
+def test_language_switch_memo_keeps_site_warnings():
+    app = click(open_page(), 'ctrl_example_site')
+    app.selectbox(key='ctrl_lang').set_value('Français').run(timeout=30)
+    assert not app.exception
+    assert 'à vérifier sur site' in memo_text(app)
+    assert 'photo' not in email_body(app).lower()
+
+
+def test_broken_image_preview_falls_back():
+    def fake_generate(contents, api_key, config, client_factory):
+        return PHOTO_ANSWER if isinstance(contents, list) else None
+    with patch('scripts.llm._generate', side_effect=fake_generate), \
+            patch('streamlit.image', side_effect=RuntimeError('broken image')):
+        app = click(open_page(secret='test-key'), 'ctrl_example_photo')
+    assert not app.exception
+    assert 'DEMO_DP_N5_PHOTO.jpg' in all_text(app)
+    assert app.button(key='ctrl_confirm') is not None
+
+
+def test_memo_follows_new_site_readings_after_privacy_tick():
+    """Photos attached first with AI off, then the privacy box ticked: the memo must not stay stale (review I1)."""
+    from io import BytesIO as _BytesIO
+    from PIL import Image as _Image
+    buffer = _BytesIO()
+    _Image.new('RGB', (8, 8)).save(buffer, format='PNG')
+    d5 = upload('MY_D5.xlsx', (ROOT / 'controller_examples' / 'DEMO_DP_N5.xlsx').read_bytes())
+    photos = [upload('DEMO-EP-02_x.png', buffer.getvalue())]
+
+    def uploader(*args, **kwargs):
+        return {'ctrl_upload': d5, 'ctrl_site_upload': photos}.get(kwargs.get('key'))
+
+    def fake_generate(contents, api_key, config, client_factory):
+        return '{"kind": "count", "value": 20, "note": "n"}' if isinstance(contents, list) else None
+    with patch('streamlit.file_uploader', side_effect=uploader), patch('scripts.llm._generate', side_effect=fake_generate):
+        app = AppTest.from_file(str(ROOT / 'app.py'))
+        app.secrets['GEMINI_API_KEY'] = 'test-key'
+        app.run(timeout=30)
+        app.sidebar.radio[0].set_value(PAGE).run(timeout=30)
+        assert 'check this zone' not in memo_text(app)
+        app.checkbox(key='ctrl_privacy').check().run(timeout=30)
+    assert not app.exception
+    assert 'DEMO-EP-02' in memo_text(app) and 'à vérifier sur site' in memo_text(app)

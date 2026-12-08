@@ -94,7 +94,7 @@ def _price(lines, items, policy):
     return _finding('bpu_price', problems, money)
 
 
-def _cumulative_by_code(lines, items):
+def cumulative_by_code(lines, items):
     """code -> (rows, cumulative qty): previous qty of the first line plus every month qty of that code."""
     groups = {}
     for line in lines:
@@ -110,7 +110,7 @@ def _quantity(lines, items):
     problems = [f'row {line.row}: unreadable quantity' for line in lines
                 if line.previous_qty is None or line.month_qty is None]
     money = Decimal('0.00')
-    for code, (rows, cumulative) in _cumulative_by_code(lines, items).items():
+    for code, (rows, cumulative) in cumulative_by_code(lines, items).items():
         contract = items[code].contract_qty
         if cumulative > contract:
             where = f'row {rows[0]}' if len(rows) == 1 else f'rows {", ".join(map(str, rows))}'
@@ -169,7 +169,7 @@ def line_rows(statement, policy, items=None):
     if _skip_reason(statement):
         return []
     items = default_bpu() if items is None else items
-    cumulative = _cumulative_by_code(statement.lines, items)
+    cumulative = cumulative_by_code(statement.lines, items)
     rows = []
     for line in statement.lines:
         item = items.get(line.code)

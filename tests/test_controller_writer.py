@@ -206,3 +206,86 @@ def test_template_names_the_bpu_lines():
     for language in ('fr', 'en'):
         texts = _template([PRICE_REVIEW], language, project='DEMO PROJECT', number=5)
         assert 'DEMO-VR-02' in texts.memo and 'DEMO-VR-02' in texts.email_body
+
+
+# ---- Phase 5: site photo texts -----------------------------------------------------------------------------
+from scripts.site_photos import TITLES as SITE_TITLES  # noqa: E402
+
+SITE_FR = {'site_photo_missing': 'Chaque ligne facturée a une photo de chantier',
+           'site_progress': 'Avancement facturé conforme aux photos de chantier'}
+SITE_MISSING = _Finding('site_photo_missing', 'WARNING', SITE_TITLES['site_photo_missing'], {}, None,
+                        'no photo for DEMO-GC-01')
+SITE_GAP = _Finding('site_progress', 'WARNING', SITE_TITLES['site_progress'], {}, None,
+                    'DEMO-EP-02: billed 27 U, photo shows about 20 — check this zone')
+SITE_WORDS_IN_EMAIL = ('photo', 'check this zone', 'vérifier sur site')
+
+
+def test_site_titles_in_french():
+    for check_id, french in SITE_FR.items():
+        assert _label(_Finding(check_id, 'OK', SITE_TITLES[check_id], {}, None, ''), 'fr') == french
+
+
+def test_site_evidence_in_french():
+    assert _evidence(SITE_MISSING, 'fr') == 'pas de photo pour DEMO-GC-01'
+    assert _evidence(SITE_GAP, 'fr') == 'DEMO-EP-02 : facturé 27 U, la photo montre environ 20 — à vérifier sur site'
+
+
+@pytest.mark.parametrize('language', ['en', 'fr'])
+def test_template_memo_lists_site_zones_email_does_not(n5_findings, language):
+    texts = _template(n5_findings + [SITE_MISSING, SITE_GAP], language, POLICY, project='DEMO PROJECT', number=5)
+    assert 'DEMO-EP-02' in texts.memo and 'DEMO-GC-01' in texts.memo
+    email = (texts.email_subject + texts.email_body).lower()
+    assert not any(word in email for word in SITE_WORDS_IN_EMAIL)
+
+
+def test_ai_email_with_site_words_falls_back(n5_findings):
+    ask = FakeAsk(answer(email_extra=' Please also send a photo.'), answer(email_extra=' A photo is missing.'))
+    texts = write_texts(n5_findings + [SITE_GAP], 'en', POLICY, 'key', ask=ask)
+    assert texts.ai_used is False and len(ask.prompts) == 2
+
+
+def test_ai_email_without_site_words_kept(n5_findings):
+    ask = FakeAsk(answer(memo_extra=' Check zone DEMO-EP-02 on site.'))
+    texts = write_texts(n5_findings + [SITE_GAP], 'en', POLICY, 'key', ask=ask)
+    assert texts.ai_used is True
+
+
+def test_ai_memo_must_name_site_zones(n5_findings):
+    ask = FakeAsk(answer(), answer(memo_extra=' Some site points to watch.'))
+    texts = write_texts(n5_findings + [SITE_GAP, SITE_MISSING], 'en', POLICY, 'key', ask=ask)
+    assert texts.ai_used is False and len(ask.prompts) == 2
+    assert 'name every code' in ask.prompts[0]
+
+
+def test_ai_memo_naming_site_zones_kept(n5_findings):
+    ask = FakeAsk(answer(memo_extra=' Check DEMO-EP-02 and DEMO-GC-01 on site.'))
+    assert write_texts(n5_findings + [SITE_GAP, SITE_MISSING], 'en', POLICY, 'key', ask=ask).ai_used is True
+
+
+def test_site_guard_only_when_site_findings(n5_findings):
+    texts = write_texts(n5_findings, 'en', POLICY, 'key', ask=FakeAsk(answer(email_extra=' Photo attached.')))
+    assert texts.ai_used is True
+
+
+def test_prompt_keeps_site_photos_out_of_email(n5_findings):
+    ask = FakeAsk(answer())
+    write_texts(n5_findings + [SITE_GAP], 'en', POLICY, 'key', ask=ask)
+    assert 'Never mention site photos in the email' in ask.prompts[0]
+
+
+def test_email_guard_runs_for_any_site_finding(n5_findings):
+    skipped = _Finding('site_progress', 'SKIPPED', SITE_TITLES['site_progress'], {}, None, 'no photo could be read')
+    ask = FakeAsk(answer(email_extra=' Photo needed.'), answer(email_extra=' Photo needed.'))
+    assert write_texts(n5_findings + [skipped], 'en', POLICY, 'key', ask=ask).ai_used is False
+
+
+def test_email_naming_a_site_only_zone_falls_back(n5_findings):
+    ask = FakeAsk(*[answer(memo_extra=' DEMO-GC-01.', email_extra=' Please justify DEMO-GC-01.')] * 2)
+    assert write_texts(n5_findings + [SITE_MISSING], 'en', POLICY, 'key', ask=ask).ai_used is False
+
+
+def test_email_may_name_a_zone_that_is_also_a_review_line(n5_findings):
+    site = _Finding('site_progress', 'WARNING', SITE_TITLES['site_progress'], {}, None,
+                    'DEMO-VR-02: billed 97 %, photo shows about 60 % — check this zone')
+    ask = FakeAsk(answer(memo_extra=' DEMO-VR-02.', email_extra=' Line DEMO-VR-02 price.'))
+    assert write_texts(n5_findings + [PRICE_REVIEW, site], 'en', POLICY, 'key', ask=ask).ai_used is True
