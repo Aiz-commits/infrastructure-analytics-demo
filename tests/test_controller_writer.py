@@ -245,8 +245,21 @@ def test_ai_email_with_site_words_falls_back(n5_findings):
 
 
 def test_ai_email_without_site_words_kept(n5_findings):
-    texts = write_texts(n5_findings + [SITE_GAP], 'en', POLICY, 'key', ask=FakeAsk(answer()))
+    ask = FakeAsk(answer(memo_extra=' Check zone DEMO-EP-02 on site.'))
+    texts = write_texts(n5_findings + [SITE_GAP], 'en', POLICY, 'key', ask=ask)
     assert texts.ai_used is True
+
+
+def test_ai_memo_must_name_site_zones(n5_findings):
+    ask = FakeAsk(answer(), answer(memo_extra=' Some site points to watch.'))
+    texts = write_texts(n5_findings + [SITE_GAP, SITE_MISSING], 'en', POLICY, 'key', ask=ask)
+    assert texts.ai_used is False and len(ask.prompts) == 2
+    assert 'name every code' in ask.prompts[0]
+
+
+def test_ai_memo_naming_site_zones_kept(n5_findings):
+    ask = FakeAsk(answer(memo_extra=' Check DEMO-EP-02 and DEMO-GC-01 on site.'))
+    assert write_texts(n5_findings + [SITE_GAP, SITE_MISSING], 'en', POLICY, 'key', ask=ask).ai_used is True
 
 
 def test_site_guard_only_when_site_findings(n5_findings):

@@ -138,6 +138,28 @@ Each work line of an Excel décompte is compared with the contract's synthetic p
   (tool `check_bpu`; the guard adds it when the file has lines), the phone review page and the public history
   (Power BI group "price list"). The generated portfolio data is unchanged.
 
+## Phase 5 — billed vs built (site photos)
+
+A décompte can be right on paper and still bill work that is not built yet. Phase 5 adds optional site photos
+to an Excel décompte with a line table. Two checks:
+
+1. **Every billed line has a site photo** — Python only, no AI. A line billed this month without a photo is named.
+2. **Billed progress matches the site photos** — Gemini gives one rough reading per photo (a count for unit items
+   such as manholes, the % of the work item that looks finished for ml/m²/m³). Python compares it with the billed
+   cumulative quantity and flags only big gaps (count: at least 3 and 20 %; percent: 25 points), and only when
+   more is billed than seen.
+
+- **Try it in one click:** *Try example: D5 + site photos* loads DEMO_DP_N5 with 7 synthetic site drawings
+  (banner "SYNTHETIC SITE VIEW — DEMO") and saved readings (no AI call). Two planted problems: manholes billed 27,
+  drawing shows 20 → "check this zone"; concrete kerbs billed with no photo.
+- **Your own photos:** name each file `<CODE>_<anything>.jpg` or `.png` (e.g. `DEMO-EP-02_north.jpg`); at most 12
+  photos, 5 MB each. They are read by Gemini only with the privacy box ticked, and photo reads always leave one AI
+  call for the memo. Photos stay in the session's memory.
+- **A hint, not proof:** site findings are warnings, carry no DH amount, appear in the checks and the memo
+  ("à vérifier sur site"), and **never in the contractor email** (a Python guard drops any AI email that mentions
+  photos). Public history groups them as "site photos". Streamlit only: not in the email agent or phone page.
+- **Regenerate the drawings:** `python -m scripts.generate_site_photos`.
+
 ## Power BI management dashboard
 
 A 4-page Power BI report built on SQL views. Streamlit stays the working tool; Power BI is the

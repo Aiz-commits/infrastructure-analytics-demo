@@ -148,8 +148,8 @@ def site_rows(statement, photos, observations, items):
     for photo in photos:
         code, reading = photo.code, observations.get(photo.name)
         item = items.get(code)
-        row = {'Photo': photo.name, 'Code': code or '', 'Item': item.designation if item else '', 'Billed': '',
-               'AI saw': '', 'Status': 'not matched'}
+        row = {'Status': 'not matched', 'Code': code or '', 'Item': item.designation if item else '', 'Billed': '',
+               'AI saw': '', 'Photo': photo.name}  # Status first: the answer is visible on a narrow screen
         if code in billed:
             count = expected_kind(item.unit) == 'count'
             row['Billed'] = (f'{_text(billed[code])} {item.unit}' if count else

@@ -55,6 +55,7 @@ SITE_EVIDENCE_FR = [('every photographed zone is in line with the bill',
                     ('billed', 'facturé'), (': ', ' : '), ('; ', ' ; ')]
 # Site photo hints stay out of the contractor email, even when the AI drafts it (Phase 5).
 SITE_WORDS = re.compile(r'photo|check this zone|vérifier sur site', re.I)
+_CODE = re.compile(r'\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b')  # BPU codes such as DEMO-EP-02
 SEVERITY_WORDS = re.compile(r'\b(WARNING|REVIEW|SKIPPED)\b')
 
 
@@ -224,7 +225,8 @@ def build_prompt(findings, language, project='', number=None):
             '(points to watch) or SKIPPED (not checked) in one short sentence, or say nothing if there are none.\n'
             '- Never write the words OK, WARNING, REVIEW or SKIPPED: they are internal codes. '
             'Use the titles as written in the JSON.\n'
-            '- Never mention site photos in the email.\n'
+            '- Never mention site photos in the email. In the memo, name every code listed in the evidence of '
+            'findings whose id starts with site_ (they are zones to check on site).\n'
             '- Write amounts with thousands separators and "DH": 12,300.00 DH in English, 12 300,00 DH in French.\n'
             'Output exactly this format:\n### MEMO\n<short audit memo>\n### EMAIL\nSubject: <subject>\n'
             '<polite email to the contractor asking for justification of each REVIEW finding>\n\n'
@@ -245,14 +247,16 @@ def write_texts(findings, language, policy, api_key, ask=llm.ask_text, *, projec
         return fallback
     allowed = allowed_numbers(findings, policy, project, number)
     prompt = build_prompt(findings, language, project, number)
-    site = any(f.id.startswith('site_') and f.severity == 'WARNING' for f in findings)
+    site_warnings = [f for f in findings if f.id.startswith('site_') and f.severity == 'WARNING']
+    site, zones = bool(site_warnings), {code for f in site_warnings for code in _CODE.findall(f.evidence)}
     for _ in range(2):
         reply = ask(prompt, api_key)
         if reply is None:
             return fallback
         parts = parse_sections(reply)
         text = ' '.join(parts or ())
-        if parts and site and SITE_WORDS.search(parts[1] + ' ' + parts[2]):
+        if parts and site and (SITE_WORDS.search(parts[1] + ' ' + parts[2]) or
+                               any(zone not in parts[0] for zone in zones)):
             continue
         if parts and not unsupported_numbers(text, allowed, policy.tolerance) and not SEVERITY_WORDS.search(text):
             return Texts(*parts, True)
