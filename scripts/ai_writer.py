@@ -15,7 +15,9 @@ TITLES_FR = {'retention': 'Retenue de garantie', 'net': 'Net HT = travaux − re
              'contract_ceiling': 'Plafond du marché (cumul TTC ≤ montant du marché)',
              'bpu_price': 'Prix unitaires conformes au BPU', 'bpu_quantity': 'Quantités dans les limites du marché',
              'bpu_line_amounts': 'Montants des lignes = quantité × prix',
-             'bpu_total': 'Total des lignes = travaux du mois'}
+             'bpu_total': 'Total des lignes = travaux du mois',
+             'site_photo_missing': 'Chaque ligne facturée a une photo de chantier',
+             'site_progress': 'Avancement facturé conforme aux photos de chantier'}
 FIELDS_FR = {'works': 'travaux du mois HT', 'previous': 'cumul précédent HT', 'cumulative': 'cumul HT',
              'retention': 'retenue', 'net': 'net HT', 'vat': 'TVA', 'ttc': 'total TTC'}
 # English evidence phrases -> French, longest first so "previous cumulative HT" wins over "cumulative HT".
@@ -44,6 +46,15 @@ BPU_EVIDENCE_FR = [
     ('amount ', 'montant '), ('cumulative ', 'cumul '), ('> contract', '> marché'), ('rows ', 'lignes '),
     ('row ', 'ligne '), (': ', ' : '), ('; ', ' ; ')]
 _EN_NUMBER = re.compile(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+')
+# Phase 5 evidence (site_* findings only), applied in this order.
+SITE_EVIDENCE_FR = [('every photographed zone is in line with the bill',
+                     'chaque zone photographiée est cohérente avec la facture'),
+                    ('every billed line has a photo', 'chaque ligne facturée a une photo'),
+                    ('no photo could be read', 'aucune photo lisible'), ('no photo for', 'pas de photo pour'),
+                    ('photo shows about', 'la photo montre environ'), ('check this zone', 'à vérifier sur site'),
+                    ('billed', 'facturé'), (': ', ' : '), ('; ', ' ; ')]
+# Site photo hints stay out of the contractor email, even when the AI drafts it (Phase 5).
+SITE_WORDS = re.compile(r'photo|check this zone|vérifier sur site', re.I)
 SEVERITY_WORDS = re.compile(r'\b(WARNING|REVIEW|SKIPPED)\b')
 
 
@@ -58,7 +69,9 @@ class Texts:
 def _evidence(finding, language):
     text = finding.evidence
     if language == 'fr':
-        for english, french in (BPU_EVIDENCE_FR if finding.id.startswith('bpu_') else EVIDENCE_FR):
+        pairs = (BPU_EVIDENCE_FR if finding.id.startswith('bpu_') else
+                 SITE_EVIDENCE_FR if finding.id.startswith('site_') else EVIDENCE_FR)
+        for english, french in pairs:
             text = text.replace(english, french)
         text = _EN_NUMBER.sub(_fr_number, text)
     return text
@@ -124,6 +137,8 @@ def _label(finding, language):
     if language != 'fr':
         return finding.title
     kind, _, field = finding.id.partition(':')
+    if kind.startswith('site_'):
+        return TITLES_FR[kind]
     if kind.startswith('bpu_'):
         skipped = f' — non vérifié : {_evidence(finding, language)}' if finding.severity == 'SKIPPED' else ''
         return TITLES_FR[kind] + skipped
@@ -161,6 +176,8 @@ def _line(finding, language, with_evidence):
     else:
         text = _label(finding, language)
     if finding.id.startswith('bpu_') and finding.severity == 'REVIEW':  # name the lines, also to the contractor
+        return f'- {text} ({_evidence(finding, language)})'
+    if finding.id.startswith('site_') and finding.severity == 'WARNING':  # name the zones (memo only: WARNING)
         return f'- {text} ({_evidence(finding, language)})'
     return f'- {text}' + (f' ({finding.evidence})' if with_evidence and language == 'en' and finding.evidence else '')
 
@@ -207,6 +224,7 @@ def build_prompt(findings, language, project='', number=None):
             '(points to watch) or SKIPPED (not checked) in one short sentence, or say nothing if there are none.\n'
             '- Never write the words OK, WARNING, REVIEW or SKIPPED: they are internal codes. '
             'Use the titles as written in the JSON.\n'
+            '- Never mention site photos in the email.\n'
             '- Write amounts with thousands separators and "DH": 12,300.00 DH in English, 12 300,00 DH in French.\n'
             'Output exactly this format:\n### MEMO\n<short audit memo>\n### EMAIL\nSubject: <subject>\n'
             '<polite email to the contractor asking for justification of each REVIEW finding>\n\n'
@@ -227,12 +245,15 @@ def write_texts(findings, language, policy, api_key, ask=llm.ask_text, *, projec
         return fallback
     allowed = allowed_numbers(findings, policy, project, number)
     prompt = build_prompt(findings, language, project, number)
+    site = any(f.id.startswith('site_') and f.severity == 'WARNING' for f in findings)
     for _ in range(2):
         reply = ask(prompt, api_key)
         if reply is None:
             return fallback
         parts = parse_sections(reply)
         text = ' '.join(parts or ())
+        if parts and site and SITE_WORDS.search(parts[1] + ' ' + parts[2]):
+            continue
         if parts and not unsupported_numbers(text, allowed, policy.tolerance) and not SEVERITY_WORDS.search(text):
             return Texts(*parts, True)
     return fallback

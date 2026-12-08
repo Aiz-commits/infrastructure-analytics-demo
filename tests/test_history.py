@@ -178,3 +178,13 @@ def test_findings_view_price_list_group(engine, n5):
     with engine.connect() as conn:
         groups = dict(conn.execute(text('SELECT check_id, check_group FROM v_controller_findings')).all())
     assert groups['bpu_price'] == groups['bpu_total'] == 'price list' and groups['retention'] == 'arithmetic'
+
+
+def test_findings_view_site_photos_group(engine, n5):
+    from scripts.controller_checks import Finding
+    statement, findings = n5
+    site = Finding('site_progress', 'WARNING', 'Billed progress matches the site photos', {}, None, 'x')
+    save_run(engine, record(), statement, findings + [site])
+    with engine.connect() as conn:
+        groups = dict(conn.execute(text('SELECT check_id, check_group FROM v_controller_findings')).all())
+    assert groups['site_progress'] == 'site photos' and groups['bpu_price'] == 'price list'
