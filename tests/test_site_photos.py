@@ -170,3 +170,65 @@ def test_rows_statuses():
     assert rows[1]['Billed'] == '88 %' and rows[1]['AI saw'] == '85 %'
     assert rows[2]['AI saw'] == '' and rows[0]['Item'] == 'Drainage manholes'
     assert set(rows[0]) == {'Photo', 'Code', 'Item', 'Billed', 'AI saw', 'Status'}
+
+
+# ---- Task 2: AI photo read + bundled synthetic D5 photo set -------------------------------------------------
+from PIL import Image  # noqa: E402
+
+from scripts.bpu import default_bpu  # noqa: E402
+from scripts.controller_checks import from_workbook  # noqa: E402
+from scripts.policy import ROOT  # noqa: E402
+from scripts.site_photos import build_photo_prompt, example_photos, read_photo, saved_observation  # noqa: E402
+
+
+def test_prompt_names_item_and_forbids_money():
+    text = build_photo_prompt(ITEMS['DEMO-EP-02'])
+    assert 'DEMO-EP-02' in text and 'Drainage manholes' in text and 'count' in text
+    assert 'whole work item' in text and 'null' in text and 'money' in text.lower()
+    assert 'percent' in build_photo_prompt(ITEMS['DEMO-VR-01'])
+
+
+def test_read_photo_parses_fake_ai():
+    seen = {}
+
+    def ask(prompt, data, mime_type, schema, api_key):
+        seen.update(data=data, mime=mime_type, key=api_key)
+        return {'kind': 'count', 'value': 20, 'note': 'n'}
+    result = read_photo(photo('DEMO-EP-02_a.png'), ITEMS['DEMO-EP-02'], 'k', ask=ask)
+    assert result == Observation('count', Decimal('20'), 'n')
+    assert seen == {'data': b'img', 'mime': 'image/png', 'key': 'k'}
+
+
+def test_read_photo_ai_down_is_none():
+    assert read_photo(photo('DEMO-EP-02_a.png'), ITEMS['DEMO-EP-02'], 'k', ask=lambda *a: None) is None
+
+
+def test_example_set_files():
+    photos = example_photos()
+    assert len(photos) == 7 and not any(p.code == 'DEMO-GC-01' for p in photos)
+    assert all(p.code and p.mime_type == 'image/png' for p in photos)
+    assert [p.name for p in photos] == sorted(p.name for p in photos)
+
+
+def test_example_images_are_synthetic_png():
+    for p in example_photos():
+        image = Image.open((ROOT / 'controller_examples' / 'site_photos' / p.name))
+        assert image.format == 'PNG' and image.size[0] >= 800 and image.size[1] >= 500
+
+
+def test_saved_observation_only_bundled_names():
+    assert saved_observation('../DEMO_DP_N5.pdf', 'U') is None
+    assert saved_observation('nope.png', 'U') is None
+
+
+def test_d5_example_gives_exactly_two_planted_flags():
+    statement = from_workbook((ROOT / 'controller_examples' / 'DEMO_DP_N5.xlsx').read_bytes())
+    items, photos = default_bpu(), example_photos()
+    obs = {p.name: saved_observation(p.name, items[p.code].unit) for p in photos}
+    assert all(obs.values())
+    found = {f.id: f for f in check_site(statement, photos, obs, items)}
+    assert found['site_photo_missing'].severity == 'WARNING'
+    assert found['site_photo_missing'].evidence == 'no photo for DEMO-GC-01'
+    assert found['site_progress'].severity == 'WARNING'
+    assert found['site_progress'].evidence.count('check this zone') == 1
+    assert found['site_progress'].evidence.startswith('DEMO-EP-02: billed 27 U, photo shows about 20')

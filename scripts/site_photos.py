@@ -2,10 +2,19 @@
 
 Findings are hints ('check this zone'), never proof: severity WARNING at most, no money, never in the contractor email.
 Thresholds live here, not in project_config.json (fingerprinted by the report manifest, see scripts/bpu.py)."""
+import json
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
+from . import llm
 from .bpu import cumulative_by_code
+from .policy import ROOT
+
+SITE_EXAMPLES_DIR = ROOT / 'controller_examples' / 'site_photos'
+PHOTO_SCHEMA = {'type': 'object', 'properties': {
+    'kind': {'type': 'string', 'enum': ['count', 'percent']},
+    'value': {'type': 'number', 'nullable': True},
+    'note': {'type': 'string'}}}
 
 COUNT_MIN_GAP = Decimal('3')
 COUNT_GAP_SHARE = Decimal('0.20')
@@ -153,3 +162,40 @@ def site_rows(statement, photos, observations, items):
                 row['Status'] = CHECK_ZONE if _gap(code, billed[code], seen, items) else 'OK'
         rows.append(row)
     return rows
+
+
+# ---- AI reading (one rough observation per photo) and the bundled synthetic D5 set ----------------------------
+def build_photo_prompt(item):
+    if expected_kind(item.unit) == 'count':
+        ask = (f'Count the finished {item.designation.lower()} you can see. Answer kind "count" and a whole number.')
+    else:
+        ask = ('Estimate the percent (0 to 100) of the whole work item that looks finished, not only the part in '
+               'frame. Answer kind "percent".')
+    return ('This is a top-down view of a construction site (it may be a synthetic drawing). It shows one work item '
+            f'of the contract price list: code {item.code}, "{item.designation}", unit {item.unit}.\n'
+            f'{ask}\n'
+            'Judge the whole work item shown in the image. Give a rough visual reading only. Never compute money or prices. '
+            'If you are not sure, return null for value. '
+            'Add a note of one short sentence about what you see.')
+
+
+def read_photo(photo, item, api_key, ask=llm.ask_json_file):
+    answer = ask(build_photo_prompt(item), photo.data, photo.mime_type, PHOTO_SCHEMA, api_key)
+    return parse_observation(answer, item.unit)
+
+
+def example_photos():
+    """The bundled synthetic D5 photo set (one PNG per photographed code), sorted by name."""
+    return [SitePhoto(path.name, path.read_bytes(), photo_code(path.name), 'image/png')
+            for path in sorted(SITE_EXAMPLES_DIR.glob('*.png'))]
+
+
+def saved_observation(name, unit):
+    """The committed answer for a bundled photo (no AI call). Bundled names only."""
+    if name not in {path.name for path in SITE_EXAMPLES_DIR.glob('*.png')}:
+        return None
+    try:
+        answer = json.loads((SITE_EXAMPLES_DIR / f'{name}.answer.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    return parse_observation(answer, unit)
