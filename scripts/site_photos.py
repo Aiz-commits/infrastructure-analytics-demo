@@ -199,3 +199,35 @@ def saved_observation(name, unit):
     except (OSError, ValueError):
         return None
     return parse_observation(answer, unit)
+
+
+# ---- Upload checks ------------------------------------------------------------------------------------------
+MAX_PHOTOS = 12
+MAX_PHOTO_BYTES = 5 * 1024 * 1024
+_MIME = {'JPEG': 'image/jpeg', 'PNG': 'image/png'}
+
+
+def validate_photos(files):
+    """files: [(name, bytes)] -> (photos, problems). Bad files are named and skipped, never crash the page."""
+    from io import BytesIO
+    from PIL import Image
+    photos, problems = [], []
+    for index, (name, data) in enumerate(files):
+        if index >= MAX_PHOTOS:
+            problems.append(f'Only the first {MAX_PHOTOS} photos are checked; {len(files) - MAX_PHOTOS} ignored.')
+            break
+        if len(data) > MAX_PHOTO_BYTES:
+            problems.append(f'{name}: larger than 5 MB, skipped.')
+            continue
+        try:
+            with Image.open(BytesIO(data)) as image:
+                kind = image.format
+                image.verify()
+        except Exception:
+            problems.append(f'{name}: not a readable image, skipped.')
+            continue
+        if kind not in _MIME:
+            problems.append(f'{name}: only JPG and PNG photos are accepted, skipped.')
+            continue
+        photos.append(SitePhoto(name, data, photo_code(name), _MIME[kind]))
+    return photos, problems

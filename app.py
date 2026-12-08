@@ -22,6 +22,7 @@ from scripts.policy import load_policy
 from scripts.reports import REPORT_NAMES, verified_report
 from scripts.workbooks import MAX_FILES, preview_workbook, workbook_bytes
 from ui.history_section import mark_values_edited, render_public_history, save_decision
+from ui.site_section import site_section
 
 CONTROLLER_PAGE = '🤖 AI Controller'
 st.set_page_config(page_title='Construction Project Monitoring', page_icon='🏗️', layout='wide')
@@ -167,6 +168,7 @@ def cached_texts(digest, language, payload, _findings, _key, project, number):
 def set_source(name, data, example):
     st.session_state['ctrl_source'] = {'name': name, 'data': data, 'example': example,
                                        'digest': hashlib.sha256(data).hexdigest()}
+    st.session_state['ctrl_site_example'] = False
 
 
 def read_values(source, key, allow_ai):
@@ -219,7 +221,10 @@ def confirm_values(statement, digest, source=None):
     if SOURCE_VISION in sources:
         st.warning(VISION_NOTICE)
         if source is not None and detect_kind(source['data']) in ('jpeg', 'png'):
-            st.image(source['data'], caption=source['name'], width=520)
+            try:
+                st.image(source['data'], caption=source['name'], width=520)
+            except Exception:  # A broken image body must not stop the review: show the file name only.
+                st.caption(source['name'])
         else:
             st.caption('PDF page sent to AI')
     elif SOURCE_PDF_TEXT in sources:
@@ -319,6 +324,9 @@ def controller_page():
         set_source('DEMO_DP_N5.pdf', (EXAMPLES_DIR / 'DEMO_DP_N5.pdf').read_bytes(), True)
     if d.button('▶ Try example: photo', key='ctrl_example_photo'):
         set_source('DEMO_DP_N5_PHOTO.jpg', (EXAMPLES_DIR / 'DEMO_DP_N5_PHOTO.jpg').read_bytes(), True)
+    if st.button('▶ Try example: D5 + site photos', key='ctrl_example_site', type='primary'):
+        set_source('DEMO_DP_N5.xlsx', (EXAMPLES_DIR / 'DEMO_DP_N5.xlsx').read_bytes(), True)
+        st.session_state['ctrl_site_example'] = True
     uploaded = st.file_uploader('Or upload your own synthetic décompte (.xlsx, .pdf, .jpg, .png)',
                                 type=['xlsx', 'pdf', 'jpg', 'jpeg', 'png'], key='ctrl_upload')
     privacy = st.checkbox(PRIVACY_TEXT, key='ctrl_privacy')
@@ -360,10 +368,12 @@ def controller_page():
     st.session_state['ctrl_statement'] = statement
     st.subheader('Values read')
     st.dataframe(values_frame(statement), hide_index=True, width='stretch')
-    findings = run_checks(statement, previous_values(source, previous_upload), policy)
+    site_findings, photos_key = site_section(statement, source, key, allow_ai, policy)
+    findings = run_checks(statement, previous_values(source, previous_upload), policy) + site_findings
+    review_tag = f'{source["digest"][:12]}{photos_key[:8]}_{language}'
     # First time the checks were shown for this file and language: start of 'time to decision' (Phase 2.5).
     opened_at = st.session_state.setdefault('ctrl_opened', {}).setdefault(
-        f'{source["digest"][:12]}_{language}', datetime.now(timezone.utc))
+        review_tag, datetime.now(timezone.utc))
     steps['Check'] = '⚠️' if review_count(findings) else '✅'
     st.subheader('Checks')
     st.dataframe(findings_frame(findings), hide_index=True, width='stretch')
@@ -371,7 +381,7 @@ def controller_page():
     if lines:
         st.subheader('Lines vs price list (BPU)')
         st.dataframe(pd.DataFrame(lines), hide_index=True, width='stretch')
-    texts, cache_key = None, (source['digest'], language)
+    texts, cache_key = None, (source['digest'] + photos_key, language)
     if key and allow_ai:
         failed = st.session_state.setdefault('ctrl_ai_failed', set())
         if cache_key in failed:
@@ -380,7 +390,7 @@ def controller_page():
             payload = findings_json(findings, statement.project, statement.number)
             try:
                 with st.spinner('Gemini is drafting the memo and email…'):
-                    texts = cached_texts(source['digest'], language, payload, findings, key,
+                    texts = cached_texts(source['digest'] + photos_key, language, payload, findings, key,
                                          statement.project, statement.number)
             except NotCached:
                 failed.add(cache_key)
@@ -391,7 +401,7 @@ def controller_page():
         texts = write_texts(findings, language, policy, None, project=statement.project, number=statement.number)
     steps['Explain'] = '✅'
     st.caption('Drafted by AI (number-checked)' if texts.ai_used else 'Template text (no AI)')
-    decision, new_click = review_texts(texts, source, statement, f'{source["digest"][:12]}_{language}')
+    decision, new_click = review_texts(texts, source, statement, review_tag)
     if new_click:
         clicked, final, decided_at = new_click
         ai_read = any(v.source in (SOURCE_AI, SOURCE_EDITED) for v in statement.values.values())

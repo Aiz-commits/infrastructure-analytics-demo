@@ -232,3 +232,35 @@ def test_d5_example_gives_exactly_two_planted_flags():
     assert found['site_progress'].severity == 'WARNING'
     assert found['site_progress'].evidence.count('check this zone') == 1
     assert found['site_progress'].evidence.startswith('DEMO-EP-02: billed 27 U, photo shows about 20')
+
+
+# ---- Task 4: upload validation -------------------------------------------------------------------------------
+from io import BytesIO  # noqa: E402
+
+from scripts.site_photos import MAX_PHOTO_BYTES, MAX_PHOTOS, validate_photos  # noqa: E402
+
+
+def png_bytes():
+    buffer = BytesIO()
+    Image.new('RGB', (4, 4), (1, 2, 3)).save(buffer, format='PNG')
+    return buffer.getvalue()
+
+
+def test_validate_photos_mixed():
+    files = [('DEMO-EP-02_a.png', png_bytes()), ('x.jpg', b'not an image'),
+             ('big.png', b'0' * (MAX_PHOTO_BYTES + 1))]
+    photos, problems = validate_photos(files)
+    assert [(p.name, p.code, p.mime_type) for p in photos] == [('DEMO-EP-02_a.png', 'DEMO-EP-02', 'image/png')]
+    assert len(problems) == 2 and 'x.jpg' in problems[0] and 'big.png' in problems[1]
+
+
+def test_validate_photos_cap():
+    photos, problems = validate_photos([(f'DEMO-EP-02_{i}.png', png_bytes()) for i in range(MAX_PHOTOS + 1)])
+    assert len(photos) == MAX_PHOTOS == 12 and len(problems) == 1
+
+
+def test_validate_photos_refuses_other_formats():
+    buffer = BytesIO()
+    Image.new('RGB', (4, 4)).save(buffer, format='GIF')
+    photos, problems = validate_photos([('DEMO-EP-02_a.png', buffer.getvalue())])
+    assert photos == [] and len(problems) == 1
