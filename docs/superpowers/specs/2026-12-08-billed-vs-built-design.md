@@ -1,6 +1,6 @@
 # Phase 5 — Billed vs built (site photos) — design
 
-Date: 2026-12-08 · Branch: `feat/phase5-billed-vs-built` (from main b991265) · Status: draft for approval
+Date: 2026-12-08 · Branch: `feat/phase5-billed-vs-built` (from main b991265) · Status: approved by the user 2026-12-08
 
 ## 1. Intent and why
 
@@ -124,9 +124,13 @@ Only flagged when **billed is more than seen**:
 - New `ui/site_section.py`, called from `controller_page()` right **after "Values read" and before the Checks
   table** (my call, after the builder check), only when the statement has BPU lines. That way the site findings
   appear in the Checks table and the step icons, not only in the memo:
-  - a "📷 Site photos (optional)" uploader (multiple files) and a button **"▶ Add example site photos (D5)"**.
-    The button shows **only for the DEMO_DP_N5 workbook** (matched by its file digest): the saved answers only
-    make sense against D5's quantities;
+  - **One-click example (user's choice, 2026-12-08):** a new button next to the other examples,
+    **"▶ Try example: D5 + site photos"**. One click loads DEMO_DP_N5.xlsx **and** attaches the bundled photo set,
+    so the checks, the photo table and both warnings appear at once (ChatGPT-simple: one way in, one answer out).
+    The bundled photos are only ever attached to the DEMO_DP_N5 workbook (matched by its file digest): the saved
+    answers only make sense against D5's quantities. The plain "Try example: DEMO_DP_N5" button stays as today
+    (no photos);
+  - a small "📷 Site photos (optional)" uploader (multiple files) for people who want to try their own photos;
   - the site table (7.2) and a one-line caption: "Rough AI reading — a hint where to look, not proof."
 - When photos are attached, the two site findings are **appended** to `findings` before the memo, the
   approve/reject step and the history save. Without photos nothing is appended (today's behaviour exactly).
@@ -184,7 +188,7 @@ Only flagged when **billed is more than seen**:
 
 ## 8. Success looks like
 
-1. Click "Try example: DEMO_DP_N5" then "Add example site photos (D5)": the site table shows 7 photos, the checks
+1. One click on "Try example: D5 + site photos": the site table shows 7 photos, the checks
    show 2 site WARNINGs (manholes zone, kerbs missing photo), the memo lists them under warnings, and the
    contractor email does not mention them.
 2. Without photos, everything is exactly as before.
