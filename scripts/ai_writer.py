@@ -16,8 +16,8 @@ TITLES_FR = {'retention': 'Retenue de garantie', 'net': 'Net HT = travaux − re
              'bpu_price': 'Prix unitaires conformes au BPU', 'bpu_quantity': 'Quantités dans les limites du marché',
              'bpu_line_amounts': 'Montants des lignes = quantité × prix',
              'bpu_total': 'Total des lignes = travaux du mois',
-             'site_photo_missing': 'Chaque ligne facturée a une photo de chantier',
-             'site_progress': 'Avancement facturé conforme aux photos de chantier'}
+             'site_photo_missing': 'Photo de chantier par ligne facturée',
+             'site_progress': 'Avancement facturé vs photos de chantier'}
 FIELDS_FR = {'works': 'travaux du mois HT', 'previous': 'cumul précédent HT', 'cumulative': 'cumul HT',
              'retention': 'retenue', 'net': 'net HT', 'vat': 'TVA', 'ttc': 'total TTC'}
 # English evidence phrases -> French, longest first so "previous cumulative HT" wins over "cumulative HT".
@@ -225,12 +225,25 @@ def build_prompt(findings, language, project='', number=None):
             '(points to watch) or SKIPPED (not checked) in one short sentence, or say nothing if there are none.\n'
             '- Never write the words OK, WARNING, REVIEW or SKIPPED: they are internal codes. '
             'Use the titles as written in the JSON.\n'
-            '- Never mention site photos in the email. In the memo, name every code listed in the evidence of '
-            'findings whose id starts with site_ (they are zones to check on site).\n'
             '- Write amounts with thousands separators and "DH": 12,300.00 DH in English, 12 300,00 DH in French.\n'
             'Output exactly this format:\n### MEMO\n<short audit memo>\n### EMAIL\nSubject: <subject>\n'
             '<polite email to the contractor asking for justification of each REVIEW finding>\n\n'
             f'Findings JSON:\n{findings_json(findings, project, number, language)}')
+
+
+def site_block(findings, language):
+    """Site zones for the memo, written by Python: the AI never sees or words site findings."""
+    warnings = [f for f in findings if f.id.startswith('site_') and f.severity == 'WARNING']
+    if not warnings:
+        return ''
+    head = 'À vérifier sur site :' if language == 'fr' else 'Points to check on site:'
+    return '\n\n' + '\n'.join([head] + [f'- {_evidence(f, language)}' for f in warnings])
+
+
+def _keeps_review_amounts(memo, findings, tolerance):
+    found = extract_numbers(memo)
+    return all(any(abs(n - abs(f.difference)) <= tolerance for n in found)
+               for f in findings if f.severity == 'REVIEW' and f.difference is not None)
 
 
 def parse_sections(text):
@@ -246,10 +259,10 @@ def write_texts(findings, language, policy, api_key, ask=llm.ask_text, *, projec
     if not api_key:
         return fallback
     allowed = allowed_numbers(findings, policy, project, number)
-    prompt = build_prompt(findings, language, project, number)
+    prompt = build_prompt([f for f in findings if not f.id.startswith('site_')], language, project, number)
     site = any(f.id.startswith('site_') for f in findings)
-    site_warnings = [f for f in findings if f.id.startswith('site_') and f.severity == 'WARNING']
-    zones = {code for f in site_warnings for code in _CODE.findall(f.evidence)}
+    zones = {code for f in findings if f.id.startswith('site_') and f.severity == 'WARNING'
+             for code in _CODE.findall(f.evidence)}
     review_codes = {code for f in findings if f.severity == 'REVIEW' for code in _CODE.findall(f.evidence)}
     site_only = zones - review_codes  # a zone that is also a REVIEW line may be named to the contractor
     for _ in range(2):
@@ -259,9 +272,9 @@ def write_texts(findings, language, policy, api_key, ask=llm.ask_text, *, projec
         parts = parse_sections(reply)
         text = ' '.join(parts or ())
         email = parts[1] + ' ' + parts[2] if parts else ''
-        if parts and site and (SITE_WORDS.search(email) or any(zone not in parts[0] for zone in zones)
-                               or any(zone in email for zone in site_only)):
+        if parts and site and (SITE_WORDS.search(email) or any(zone in email for zone in site_only)):
             continue
-        if parts and not unsupported_numbers(text, allowed, policy.tolerance) and not SEVERITY_WORDS.search(text):
-            return Texts(*parts, True)
+        if (parts and not unsupported_numbers(text, allowed, policy.tolerance) and not SEVERITY_WORDS.search(text)
+                and _keeps_review_amounts(parts[0], findings, policy.tolerance)):
+            return Texts(parts[0] + site_block(findings, language), parts[1], parts[2], True)
     return fallback

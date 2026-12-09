@@ -210,7 +210,7 @@ def test_plain_d5_example_has_no_site_findings():
     app = click(open_page(), 'ctrl_example')
     assert not app.exception
     text = all_text(app)
-    assert 'check this zone' not in text and 'Every billed line has a site photo' not in text
+    assert 'check this zone' not in text and 'Site photo for each billed line' not in text
 
 
 def test_switching_example_clears_site_photos():
