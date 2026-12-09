@@ -211,8 +211,8 @@ def test_template_names_the_bpu_lines():
 # ---- Phase 5: site photo texts -----------------------------------------------------------------------------
 from scripts.site_photos import TITLES as SITE_TITLES  # noqa: E402
 
-SITE_FR = {'site_photo_missing': 'Chaque ligne facturée a une photo de chantier',
-           'site_progress': 'Avancement facturé conforme aux photos de chantier'}
+SITE_FR = {'site_photo_missing': 'Photo de chantier par ligne facturée',
+           'site_progress': 'Avancement facturé vs photos de chantier'}
 SITE_MISSING = _Finding('site_photo_missing', 'WARNING', SITE_TITLES['site_photo_missing'], {}, None,
                         'no photo for DEMO-GC-01')
 SITE_GAP = _Finding('site_progress', 'WARNING', SITE_TITLES['site_progress'], {}, None,
@@ -250,27 +250,39 @@ def test_ai_email_without_site_words_kept(n5_findings):
     assert texts.ai_used is True
 
 
-def test_ai_memo_must_name_site_zones(n5_findings):
-    ask = FakeAsk(answer(), answer(memo_extra=' Some site points to watch.'))
-    texts = write_texts(n5_findings + [SITE_GAP, SITE_MISSING], 'en', POLICY, 'key', ask=ask)
+def test_site_titles_read_as_checks_not_results():
+    # The AI copied 'Every billed line has a site photo' as if the check had passed (live, 2026-12-09).
+    for title in SITE_TITLES.values():
+        assert not title.lower().startswith(('every', 'all')) and 'matches' not in title
+
+
+def test_site_findings_stay_out_of_the_ai_prompt(n5_findings):
+    ask = FakeAsk(answer())
+    write_texts(n5_findings + [SITE_GAP, SITE_MISSING], 'en', POLICY, 'key', ask=ask)
+    assert 'site_' not in ask.prompts[0] and 'DEMO-GC-01' not in ask.prompts[0]
+    assert 'photo' not in ask.prompts[0].lower()
+
+
+@pytest.mark.parametrize('language', ['en', 'fr'])
+def test_python_writes_the_site_zones_into_the_ai_memo(n5_findings, language):
+    texts = write_texts(n5_findings + [SITE_GAP, SITE_MISSING], language, POLICY, 'key', ask=FakeAsk(answer()))
+    assert texts.ai_used is True
+    for finding in (SITE_GAP, SITE_MISSING):
+        assert f'- {_evidence(finding, language)}' in texts.memo
+    assert 'photo' not in (texts.email_subject + texts.email_body).lower()
+
+
+def test_ai_memo_must_keep_every_review_amount(n5_findings):
+    bare = ('### MEMO\nAudit memo D5. Continuity D4 → D5 differs by 12,300.00 DH.\n'
+            '### EMAIL\nSubject: Statement D5\nDear Sir or Madam,\n- Continuity: 12 300,00 DH.\n')
+    ask = FakeAsk(bare, bare)
+    texts = write_texts(n5_findings, 'en', POLICY, 'key', ask=ask)
     assert texts.ai_used is False and len(ask.prompts) == 2
-    assert 'name every code' in ask.prompts[0]
-
-
-def test_ai_memo_naming_site_zones_kept(n5_findings):
-    ask = FakeAsk(answer(memo_extra=' Check DEMO-EP-02 and DEMO-GC-01 on site.'))
-    assert write_texts(n5_findings + [SITE_GAP, SITE_MISSING], 'en', POLICY, 'key', ask=ask).ai_used is True
 
 
 def test_site_guard_only_when_site_findings(n5_findings):
     texts = write_texts(n5_findings, 'en', POLICY, 'key', ask=FakeAsk(answer(email_extra=' Photo attached.')))
     assert texts.ai_used is True
-
-
-def test_prompt_keeps_site_photos_out_of_email(n5_findings):
-    ask = FakeAsk(answer())
-    write_texts(n5_findings + [SITE_GAP], 'en', POLICY, 'key', ask=ask)
-    assert 'Never mention site photos in the email' in ask.prompts[0]
 
 
 def test_email_guard_runs_for_any_site_finding(n5_findings):
@@ -287,5 +299,5 @@ def test_email_naming_a_site_only_zone_falls_back(n5_findings):
 def test_email_may_name_a_zone_that_is_also_a_review_line(n5_findings):
     site = _Finding('site_progress', 'WARNING', SITE_TITLES['site_progress'], {}, None,
                     'DEMO-VR-02: billed 97 %, photo shows about 60 % — check this zone')
-    ask = FakeAsk(answer(memo_extra=' DEMO-VR-02.', email_extra=' Line DEMO-VR-02 price.'))
+    ask = FakeAsk(answer(memo_extra=' Prices DEMO-VR-02 differ by 900.00 DH.', email_extra=' Line DEMO-VR-02 price.'))
     assert write_texts(n5_findings + [PRICE_REVIEW, site], 'en', POLICY, 'key', ask=ask).ai_used is True

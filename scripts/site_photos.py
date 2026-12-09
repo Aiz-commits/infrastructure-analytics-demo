@@ -19,8 +19,9 @@ PHOTO_SCHEMA = {'type': 'object', 'properties': {
 COUNT_MIN_GAP = Decimal('3')
 COUNT_GAP_SHARE = Decimal('0.20')
 PERCENT_GAP_POINTS = Decimal('25')
-TITLES = {'site_photo_missing': 'Every billed line has a site photo',
-          'site_progress': 'Billed progress matches the site photos'}
+# Titles name the check, never its result: the AI once copied a pass-sounding title over a WARNING.
+TITLES = {'site_photo_missing': 'Site photo for each billed line',
+          'site_progress': 'Billed progress vs site photos'}
 CHECK_ZONE = 'check this zone'
 
 
