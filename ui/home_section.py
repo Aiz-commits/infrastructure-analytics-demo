@@ -54,7 +54,7 @@ def home_section():
     a.button('▶ Try it now', key='home_try', type='primary', on_click=_try_it, width='stretch')
     b.button('See the portfolio view', key='home_portfolio', on_click=go_to, args=(PORTFOLIO_PAGE,),
              width='stretch')
-    st.caption('One click loads a synthetic example with 4 planted problems and site photos.')
+    st.caption('One click loads a synthetic example: 4 planted problems in the décompte + 2 in the site photos.')
 
     _grid([stat(value, label) for value, label in home_stats()], 4)
 
