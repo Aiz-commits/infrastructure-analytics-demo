@@ -1,0 +1,15 @@
+@page { size: A4; margin: 18mm 16mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1f2937; max-width: none; margin: 0; padding: 0; }
+header#title-block-header { border-bottom: 3px solid #1d4ed8; margin-bottom: 18px; padding-bottom: 10px; }
+h1.title { font-size: 26pt; color: #0f172a; margin: 0; }
+p.subtitle { font-size: 13pt; color: #1d4ed8; margin: 4px 0 8px; }
+p.author, p.date { color: #475569; margin: 2px 0; font-size: 9.5pt; }
+h1 { font-size: 15pt; color: #0f172a; border-left: 5px solid #1d4ed8; padding-left: 8px; margin: 22px 0 8px; page-break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 9.3pt; page-break-inside: avoid; }
+th { background: #eff6ff; color: #0f172a; text-align: left; }
+th, td { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: top; }
+figure { margin: 10px 0 14px; page-break-inside: avoid; }
+img { max-width: 100%; border: 1px solid #cbd5e1; border-radius: 4px; }
+figcaption { font-size: 8.8pt; color: #64748b; margin-top: 4px; }
+a { color: #1d4ed8; word-break: break-all; }
+ol li, ul li { margin: 3px 0; }
