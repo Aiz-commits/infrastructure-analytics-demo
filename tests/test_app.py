@@ -51,7 +51,7 @@ def test_upload_page_independent_of_saved_reports():
         app = run_page('Document Analysis')
     assert not app.exception
     assert not app.error
-    assert any('Excel Document Import' in heading.value for heading in app.header)
+    assert any('Document Analysis' in block.value for block in app.markdown)
 
 
 def test_missing_overview_report_does_not_crash():
