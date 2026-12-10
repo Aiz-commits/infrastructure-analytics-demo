@@ -30,7 +30,7 @@ def home_stats():
     return [(str(len(CHECK_ORDER) + len(SITE_TITLES)), 'automatic checks'),
             (str(len(PHASES)), 'phases built'),
             ('0', 'amounts computed by AI'),
-            ('1', 'human approval on every decision')]
+            ('1', 'human approval per decision')]
 
 
 def _try_it():
@@ -47,9 +47,9 @@ def _grid(items, columns):
 
 def home_section():
     html(pill('Student project · all data is synthetic'))
-    html('<p class="aic-h1">Check a public-works payment statement in seconds.</p>'
-         '<p class="aic-sub">The <b>AI Controller</b> reads a Moroccan décompte, runs every check in Python and tells '
-         'you what needs review — with the exact cell. The AI never computes money; a human always decides.</p>')
+    html('<div class="aic-h1">Check a public-works payment statement in seconds.</div>'
+         '<div class="aic-sub">The <b>AI Controller</b> reads a Moroccan décompte, runs every check in Python and tells '
+         'you what needs review — with the exact cell. The AI never computes money; a human always decides.</div>')
     a, b, _ = st.columns([1.1, 1.3, 2.6])
     a.button('▶ Try it now', key='home_try', type='primary', on_click=_try_it, width='stretch')
     b.button('See the portfolio view', key='home_portfolio', on_click=go_to, args=(PORTFOLIO_PAGE,),
@@ -58,10 +58,10 @@ def home_section():
 
     _grid([stat(value, label) for value, label in home_stats()], 4)
 
-    html('<p class="aic-eyebrow">How it works</p><p class="aic-h2">Read · Check · Decide</p>')
+    html('<div class="aic-eyebrow">How it works</div><div class="aic-h2">Read · Check · Decide</div>')
     _grid([card(title, body, icon) for icon, title, body in STEPS], 3)
 
-    html('<p class="aic-eyebrow">What\'s inside</p><p class="aic-h2">Built in 6 phases</p>')
+    html('<div class="aic-eyebrow">What\'s inside</div><div class="aic-h2">Built in 6 phases</div>')
     _grid([card(f'{number} · {title}', f'{body}<br><span style="color:#1D4ED8;font-size:0.8rem">→ {where}</span>',
                 icon)
            for number, ((title, body, where), icon) in enumerate(zip(PHASES, PHASE_ICONS), start=1)], 3)

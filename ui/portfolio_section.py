@@ -72,9 +72,7 @@ def portfolio_section():
                  hide_index=True, width='stretch',
                  column_config={'Contractor': st.column_config.TextColumn(width='medium'),
                                 'Score': st.column_config.TextColumn(width='small'),
-                                'Band': st.column_config.TextColumn(width='small'),
-                                'Main reason': st.column_config.TextColumn(width='large'),
-                                'Also': st.column_config.TextColumn(width='large')})
+                                'Band': st.column_config.TextColumn(width='small')})
 
     st.subheader('Price check')
     st.caption(f'Unit price HT (DH) paid on each project, and its % vs the median. '

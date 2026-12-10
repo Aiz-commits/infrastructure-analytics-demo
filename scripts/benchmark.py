@@ -144,14 +144,13 @@ def _reason(factor, points, facts, first=True):
     if points == 0:
         return 'No issue found' if first else 'No other issue found'
     if factor == 'Statement errors':
-        return f'{facts["errors"]} of {facts["statements"]} statements had errors needing review'
+        return f'{facts["errors"]} of {facts["statements"]} statements need review'
     if factor == 'Missing statements':
         gaps = facts['gaps']
-        return f'{gaps} statement number{" was" if gaps == 1 else "s were"} never sent'
+        return f'{gaps} statement number{"" if gaps == 1 else "s"} never sent'
     if factor == 'Prices above the median':
-        return (f'{facts["flagged"]} of {facts["cells"]} prices are more than '
-                f'{ABOVE_MARKET_PCT:.0f}% above the median')
-    return f'Median approval time {facts["median_days"]:.1f} days (target {portfolio.TARGET_DAYS:.0f})'
+        return f'{facts["flagged"]} of {facts["cells"]} prices over {ABOVE_MARKET_PCT:.0f}% above median'
+    return f'Median approval {facts["median_days"]:.1f} days (target {portfolio.TARGET_DAYS:.0f})'
 
 
 def risk_scores(generated=None, table=None):

@@ -115,13 +115,12 @@ def test_no_decided_statements_slow_is_zero():
 
 def test_tie_order_follows_factors():
     gamma = scores()['Gamma Infra (fictional)']
-    assert 'statements had errors' in gamma.reasons[0]
-    assert gamma.reasons[1] == '2 of 8 prices are more than 10% above the median'
+    assert gamma.reasons[0] == '4 of 6 statements need review'
+    assert gamma.reasons[1] == '2 of 8 prices over 10% above median'
 
 
 def test_zero_second_factor_reads_no_other_issue():
-    assert scores()['Alpha Works (fictional)'].reasons == ('4 of 19 statements had errors needing review',
-                                                           'No other issue found')
+    assert scores()['Alpha Works (fictional)'].reasons == ('4 of 19 statements need review', 'No other issue found')
 
 
 def test_deterministic():

@@ -4,6 +4,10 @@ A Streamlit demonstration of construction monitoring and financial checks.
 **All bundled statements, quantities, contract values and reports are synthetic.**
 This public demo is for synthetic uploads only; it is not a production financial approval system.
 
+**Site tour:** the app opens on **🏠 Home** — click **▶ Try it now** to run the AI Controller on a synthetic
+décompte with site photos. The menu has 🤖 AI Controller, 📊 Portfolio & Risk, and 🗂️ Saved reports (the first,
+older version of the demo).
+
 ## Run locally
 
 Supports Python **3.12–3.14**, including the existing Streamlit deployment’s Python 3.14 runtime. No app recreation or Python-setting change is required.

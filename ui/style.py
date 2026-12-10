@@ -8,7 +8,7 @@ footer {visibility: hidden;}
 h1, h2, h3 {letter-spacing: -0.015em;}
 .stButton > button, .stDownloadButton > button {border-radius: 10px; font-weight: 600; padding: 0.55rem 1.1rem;}
 [data-testid="stExpander"] details {border-radius: 12px; border-color: #E2E8F0;}
-.aic-pill {display: inline-block; background: #EFF6FF; color: #1D4ED8; border: 1px solid #DBEAFE;
+.aic-pill {display: inline-block; margin-top: 0.4rem; background: #EFF6FF; color: #1D4ED8; border: 1px solid #DBEAFE;
   border-radius: 999px; padding: 3px 12px; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em;}
 .aic-eyebrow {color: #1D4ED8; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   margin: 2.4rem 0 0.3rem;}
@@ -33,7 +33,7 @@ h1, h2, h3 {letter-spacing: -0.015em;}
 .aic-brand {font-weight: 750; font-size: 1.15rem; color: #0F172A; margin-bottom: 0.1rem;}
 .aic-brand-sub {color: #64748B; font-size: 0.82rem; margin-bottom: 0.9rem;}
 @media (max-width: 640px) {
-  .block-container {padding-top: 1.2rem;}
+  .block-container {padding-top: 3.6rem;}
   .aic-sub {font-size: 1rem;}
   .stButton > button {width: 100%;}
 }
@@ -63,4 +63,4 @@ def html(markup):
 
 
 def page_header(title, subtitle):
-    html(f'<p class="aic-page-title">{title}</p><p class="aic-page-sub">{subtitle} &nbsp;{pill("Synthetic data")}</p>')
+    html(f'<div class="aic-page-title">{title}</div><div class="aic-page-sub">{subtitle} &nbsp;{pill("Synthetic data")}</div>')
