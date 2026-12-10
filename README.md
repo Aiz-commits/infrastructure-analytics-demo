@@ -325,3 +325,7 @@ manual-note source column as a hidden column; its content remains visible in the
 combined `Review reason` field. Existing source sheet names, row-one headers,
 values and first-sheet access remain unchanged for dashboard compatibility.
 Generation times on the overview use Africa/Casablanca; provenance retains UTC.
+
+## Licence
+
+© 2026 Ilyass Aizzi. All rights reserved. This code is shared as a portfolio demonstration: you may read it and run it locally to evaluate it, but not copy, modify or redistribute it without written permission. See [LICENSE](LICENSE).
