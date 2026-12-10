@@ -52,6 +52,8 @@ def _live_reading(photo, item, key):
 
 def _photos(source):
     if st.session_state.get('ctrl_site_example') and source['digest'] == EXAMPLE_DIGEST:
+        st.caption('Want to try your own photos? Open **More examples → Excel D5** (or upload your own Excel '
+                   'décompte), then add photos named by price-list code, like `DEMO-EP-02_north.jpg`.')
         return example_photos(), True
     uploads = st.file_uploader('Add site photos, named like DEMO-EP-02_north.jpg (max 12, 5 MB each)',
                                type=['jpg', 'jpeg', 'png'], accept_multiple_files=True, key='ctrl_site_upload') or []

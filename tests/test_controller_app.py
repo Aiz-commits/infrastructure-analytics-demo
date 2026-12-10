@@ -206,6 +206,12 @@ def test_d5_with_site_photos_one_click():
     assert 'photo' not in email_body(app).lower()
 
 
+def test_site_example_explains_how_to_add_own_photos():
+    app = click(open_page(), 'ctrl_example_site')
+    text = all_text(app)
+    assert 'Want to try your own photos?' in text and 'More examples' in text and '_north.jpg' in text
+
+
 def test_plain_d5_example_has_no_site_findings():
     app = click(open_page(), 'ctrl_example')
     assert not app.exception
