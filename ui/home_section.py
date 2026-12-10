@@ -52,10 +52,10 @@ def home_section():
     html('<div class="aic-h1">Check a public-works payment statement in seconds.</div>'
          '<div class="aic-sub">The <b>AI Controller</b> reads a Moroccan décompte, runs every check in Python and tells '
          'you what needs review — with the exact cell or line. The AI never computes money; a human always decides.</div>')
-    a, b, _ = st.columns([1.1, 1.1, 2.8])
-    a.button('▶ Try it now', key='home_try', type='primary', on_click=_try_it, width='stretch')
-    b.button('📊 Portfolio view', key='home_portfolio', on_click=go_to, args=(PORTFOLIO_PAGE,),
-             width='stretch')
+    with st.container(horizontal=True, wrap=True, gap='small'):  # Buttons size to their text; wrap on phones.
+        st.button('▶ Try it now', key='home_try', type='primary', on_click=_try_it, width='content')
+        st.button('📊 See the portfolio view', key='home_portfolio', on_click=go_to, args=(PORTFOLIO_PAGE,),
+                  width='content')
     st.caption('One click loads a synthetic example: 4 planted problems in the décompte + 2 in the site photos.')
 
     _grid([stat(value, label) for value, label in home_stats()], 4)
