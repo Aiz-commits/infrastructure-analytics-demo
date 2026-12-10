@@ -23,3 +23,12 @@ def test_portfolio_page_bad_prices_file(tmp_path):
         app = run_page(PAGE)
     assert not app.exception
     assert 'Portfolio data unavailable.' in [e.value for e in app.error]
+
+
+def test_portfolio_page_csv_error(tmp_path):
+    bad = tmp_path / 'prices.csv'
+    bad.write_text('Project,Code,Unit price HT\n"DEMO ROAD R1' + 'x' * 140000 + '\n', encoding='utf-8')
+    with patch('scripts.benchmark.PRICES_FILE', bad):
+        app = run_page(PAGE)
+    assert not app.exception
+    assert 'Portfolio data unavailable.' in [e.value for e in app.error]

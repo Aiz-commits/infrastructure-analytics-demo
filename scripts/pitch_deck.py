@@ -26,7 +26,7 @@ W, H = Inches(13.333), Inches(7.5)
 SLIDES = (
     ('AI Controller', ['Check a public-works payment statement (décompte) in seconds — safely.',
                        'Ilyass Aizzi · BBA, Al Akhawayn University · Data & Finance Intern, Excelium'], None, []),
-    ('The problem', ['Every month, every public-works contract sends a décompte that is checked by hand',
+    ('The problem', ['Every month, each public-works contract sends a décompte — usually checked by hand',
                      'Errors in VAT, retention or prices get paid — or delay payment',
                      'Paper says nothing about what is really built on site'], None,
      [('380 bn DH', 'public investment planned in Morocco for 2026 (+12%)'),

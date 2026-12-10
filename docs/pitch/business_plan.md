@@ -83,7 +83,8 @@ Assumptions table) to be tested during the pilot.
 # 6. Business model and pricing
 
 - **Subscription per active project per month** (assumption: **1,500 DH HT**, see A3). One price, easy to
-  budget, grows with the client's portfolio.
+  budget, grows with the client's portfolio. The value is mostly in **errors caught before payment**, a clean
+  audit trail and faster approval — the hours saved (A2) are a bonus, not the reason to buy.
 - **Portfolio & Risk dashboard** included from 10 active projects.
 - **Pilot:** 3 months free for one partner, in exchange for feedback and a reference.
 - Public buyers purchase through public procurement; the first sales go to engineering offices and private
@@ -116,7 +117,7 @@ This is an **illustrative scenario**, not a forecast. Every input is in the Assu
 |---|---|---|---|
 | A1 | Décomptes per active project | 1 per month | Usual monthly billing; confirm in pilot |
 | A2 | Time saved per décompte | 1–2 hours | Our estimate from building the checks; measure in pilot |
-| A3 | Price | 1,500 DH HT / project / month | Below the cost of the hours saved; test willingness to pay |
+| A3 | Price | 1,500 DH HT / project / month | Value is mainly errors caught, not hours: in the synthetic D5 example, the four items needing review add up to 35,800 DH of differences in one statement. One real error caught a month pays for the year. Test willingness to pay in the pilot |
 | A4 | Paying projects | 4 → 20 → 70 | 1 pilot, then 2–3 clients a year |
 | A5 | Running costs | 2,500 → 5,000 → 10,000 DH / month | Current demo runs on free tiers; AI cost per décompte is small |
 | A6 | Team | founder → 1 developer → 2 people + sales | Hire only after paying clients |

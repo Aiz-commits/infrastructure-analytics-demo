@@ -1,6 +1,8 @@
 """Streamlit side of Phase 6: what the AI Controller shows a client with many projects (synthetic data only).
 
 One risk list, one price table, one 'how it works' expander. Every number comes from scripts/benchmark.py."""
+import csv
+
 import pandas as pd
 import streamlit as st
 
@@ -59,7 +61,7 @@ def portfolio_section():
              'contractor to check first. Synthetic data.')
     try:
         risks, prices = benchmark.benchmark_view()
-    except (ValueError, OSError, KeyError):
+    except (ValueError, OSError, KeyError, csv.Error):
         st.error('Portfolio data unavailable.')
         return
     projects = list(prices[0].prices) if prices else []
