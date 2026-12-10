@@ -52,6 +52,8 @@ def _live_reading(photo, item, key):
 
 def _photos(source):
     if st.session_state.get('ctrl_site_example') and source['digest'] == EXAMPLE_DIGEST:
+        st.caption('Want to try your own photos? Open **More examples → Excel D5** (or upload your own Excel '
+                   'décompte), then add photos named by price-list code, like `DEMO-EP-02_north.jpg`.')
         return example_photos(), True
     uploads = st.file_uploader('Add site photos, named like DEMO-EP-02_north.jpg (max 12, 5 MB each)',
                                type=['jpg', 'jpeg', 'png'], accept_multiple_files=True, key='ctrl_site_upload') or []
@@ -82,7 +84,8 @@ def site_section(statement, source, key, allow_ai, policy):
         else:
             observations[photo.name] = None
             reasons.add('offline' if photo.code in billed else None)
-    st.dataframe(pd.DataFrame(site_rows(statement, photos, observations, items)), hide_index=True, width='stretch')
+    st.dataframe(pd.DataFrame(site_rows(statement, photos, observations, items)), hide_index=True, width='stretch',
+                 column_config={'Status': st.column_config.TextColumn(width='medium')})
     st.caption(CAPTION + (' Saved example readings (no AI call).' if example else ''))
     if 'limit' in reasons:
         st.caption(f'AI limit reached for this session ({AI_CALL_LIMIT} calls); some photos were not read.')

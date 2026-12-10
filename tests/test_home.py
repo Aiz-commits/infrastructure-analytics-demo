@@ -1,6 +1,6 @@
 """Final polish: the Home page tells the story in seconds and opens the product in one click."""
 from streamlit.testing.v1 import AppTest
-from scripts.controller_checks import CHECK_ORDER
+from scripts.controller_checks import CHECK_ORDER, OPTIONAL_CHECKS
 from scripts.policy import ROOT
 from scripts.site_photos import TITLES as SITE_TITLES
 from tests.test_controller_app import all_text
@@ -19,8 +19,8 @@ def click(app, key):
 
 def test_home_stats_are_true():
     stats = dict((label, value) for value, label in home_stats())
-    assert stats['automatic checks'] == str(len(CHECK_ORDER) + len(SITE_TITLES))
-    assert stats['phases built'] == '6'
+    assert stats['automatic checks'] == str(len(CHECK_ORDER) - len(OPTIONAL_CHECKS) + len(SITE_TITLES))
+    assert stats['document formats read (Excel, new layout, PDF, photo)'] == '4'
     assert stats['amounts computed by AI'] == '0'
 
 
@@ -57,3 +57,10 @@ def test_portfolio_button():
     assert not app.exception
     assert app.sidebar.radio[0].value == PORTFOLIO_PAGE
     assert 'Contractor risk' in all_text(app)
+
+
+def test_phase_cards_in_reading_order_on_phone():
+    """Cards are built one row at a time, so they stack 1-2-3-4-5-6 on a phone."""
+    text = all_text(start())
+    positions = [text.index(f'{n} · {title}') for n, (title, _, _) in enumerate(PHASES, start=1)]
+    assert positions == sorted(positions)

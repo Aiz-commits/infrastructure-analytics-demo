@@ -38,3 +38,10 @@ def test_risk_columns_split():
     app = run_page(PAGE)
     columns = list(app.dataframe[0].value.columns)
     assert 'Main reason' in columns and 'Also' in columns and 'Why' not in columns
+
+
+def test_price_table_names_contractor_and_plain_units():
+    app = run_page(PAGE)
+    prices = app.dataframe[1].value
+    assert 'DEMO SCHOOL S4 · Gamma' in prices.columns
+    assert 'ml' not in set(prices['Unit']) and 'm (linear)' in set(prices['Unit']) and 'unit' in set(prices['Unit'])

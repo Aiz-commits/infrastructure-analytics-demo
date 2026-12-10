@@ -48,7 +48,7 @@ jobs:
                               button.first.click()
                               clicked = True
                               print('Clicked the wake-up button.')
-                          if frame.get_by_text('Infrastructure Analytics Demo').count():
+                          if frame.get_by_text('AI Controller').count():
                               print('App is up.')
                               browser.close()
                               sys.exit(0)

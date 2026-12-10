@@ -40,7 +40,7 @@ AI Controller was built in six phases. Each one is working in the public demo wi
 | Phase | What it does |
 |---|---|
 | 1. Controller | Reads a décompte, checks retention, net, VAT, TTC, cumulative totals and continuity with last month. Writes a French memo and a contractor email. Human approves. |
-| 1.5. Memory | Every decision is saved (SQL database) with a public history of examples. |
+| 1.5. Memory | Decisions on the bundled examples are saved (SQL database) and shown as a public history. |
 | 2. PDF & photo reading | Reads scanned PDFs and phone photos with AI; the user confirms every value before checks run. |
 | 2.5. Dashboard | Power BI management report across a synthetic portfolio of projects. |
 | 3. Automation | A décompte sent by email is checked automatically; the controller gets a phone alert and approves with a PIN. |
@@ -117,7 +117,7 @@ This is an **illustrative scenario**, not a forecast. Every input is in the Assu
 |---|---|---|---|
 | A1 | Décomptes per active project | 1 per month | Usual monthly billing; confirm in pilot |
 | A2 | Time saved per décompte | 1–2 hours | Our estimate from building the checks; measure in pilot |
-| A3 | Price | 1,500 DH HT / project / month | Value is mainly errors caught, not hours: in the synthetic D5 example, the four items needing review add up to 35,800 DH of differences in one statement. One real error caught a month pays for the year. Test willingness to pay in the pilot |
+| A3 | Price | 1,500 DH HT / project / month | Value is mainly errors caught, not hours: in the synthetic D5 example, the four items needing review add up to 35,800 DH of differences in one statement. Catching one real error of this size (~35,800 DH) is worth about two years of subscription (18,000 DH a year). Test willingness to pay in the pilot |
 | A4 | Paying projects | 4 → 20 → 70 | 1 pilot, then 2–3 clients a year |
 | A5 | Running costs | 2,500 → 5,000 → 10,000 DH / month | Current demo runs on free tiers; AI cost per décompte is small |
 | A6 | Team | founder → 1 developer → 2 people + sales | Hire only after paying clients |

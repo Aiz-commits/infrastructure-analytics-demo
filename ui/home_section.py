@@ -1,7 +1,7 @@
 """Home page: what the AI Controller is, in seconds, and one click to try it. Every number shown is true."""
 import streamlit as st
 
-from scripts.controller_checks import CHECK_ORDER, EXAMPLES_DIR
+from scripts.controller_checks import CHECK_ORDER, EXAMPLES_DIR, OPTIONAL_CHECKS
 from scripts.site_photos import TITLES as SITE_TITLES
 from ui.nav import CONTROLLER_PAGE, go_to, load_example
 from ui.portfolio_section import PORTFOLIO_PAGE
@@ -14,7 +14,7 @@ LINKS = (('Business plan (PDF)', f'{REPO}/blob/main/docs/pitch/business_plan.pdf
          ('LinkedIn', 'https://www.linkedin.com/in/ilyass-aizzi/'))
 STEPS = (('📄', 'Read', 'Excel, PDF or a phone photo. The AI reads it; you confirm the values.'),
          ('🧮', 'Check', 'Every rule runs in Python: VAT, retention, continuity, price list, site photos.'),
-         ('✅', 'Decide', 'A clear memo and email. A human approves — on the web or by phone.'))
+         ('✅', 'Decide', 'A clear memo and email. A human approves — on the web, or by phone in the email demo.'))
 # (title, one line, where to see it)
 PHASES = (('Controller', 'Reads a décompte, runs every rule in Python and writes the memo.', 'AI Controller'),
           ('PDF & photo reading', 'Scans and phone photos read by AI; you confirm every value.', 'AI Controller'),
@@ -22,13 +22,14 @@ PHASES = (('Controller', 'Reads a décompte, runs every rule in Python and write
           ('Price list (BPU)', 'Every line checked against the contract unit prices and quantities.', 'AI Controller'),
           ('Billed vs built', 'Site photos compared with billed quantities: "check this zone".', 'AI Controller'),
           ('Portfolio & Risk', 'Prices across projects and a 0–100 contractor risk score.', 'Portfolio & Risk'))
-PHASE_ICONS = ('🤖', '📷', '📲', '📋', '🏗️', '📊')
+PHASE_ICONS = ('🧠', '📷', '📲', '📋', '🏗️', '📊')
+FILE_TYPES = ('Excel', 'Excel, new layout', 'PDF', 'photo')
 
 
 def home_stats():
     """-> [(value, label)]. Counted from the code, so they stay true."""
-    return [(str(len(CHECK_ORDER) + len(SITE_TITLES)), 'automatic checks'),
-            (str(len(PHASES)), 'phases built'),
+    return [(str(len(CHECK_ORDER) - len(OPTIONAL_CHECKS) + len(SITE_TITLES)), 'automatic checks'),
+            (str(len(FILE_TYPES)), 'document formats read (Excel, new layout, PDF, photo)'),
             ('0', 'amounts computed by AI'),
             ('1', 'human approval per decision')]
 
@@ -39,20 +40,21 @@ def _try_it():
 
 
 def _grid(items, columns):
-    cols = st.columns(columns)
-    for index, markup in enumerate(items):
-        with cols[index % columns]:
-            html(markup)
+    """One st.columns row per line of cards, so on a phone they stack in reading order."""
+    for start in range(0, len(items), columns):
+        for col, markup in zip(st.columns(columns), items[start:start + columns]):
+            with col:
+                html(markup)
 
 
 def home_section():
     html(pill('Student project · all data is synthetic'))
     html('<div class="aic-h1">Check a public-works payment statement in seconds.</div>'
          '<div class="aic-sub">The <b>AI Controller</b> reads a Moroccan décompte, runs every check in Python and tells '
-         'you what needs review — with the exact cell. The AI never computes money; a human always decides.</div>')
-    a, b, _ = st.columns([1.1, 1.3, 2.6])
+         'you what needs review — with the exact cell or line. The AI never computes money; a human always decides.</div>')
+    a, b, _ = st.columns([1.1, 1.1, 2.8])
     a.button('▶ Try it now', key='home_try', type='primary', on_click=_try_it, width='stretch')
-    b.button('See the portfolio view', key='home_portfolio', on_click=go_to, args=(PORTFOLIO_PAGE,),
+    b.button('📊 Portfolio view', key='home_portfolio', on_click=go_to, args=(PORTFOLIO_PAGE,),
              width='stretch')
     st.caption('One click loads a synthetic example: 4 planted problems in the décompte + 2 in the site photos.')
 
@@ -62,8 +64,7 @@ def home_section():
     _grid([card(title, body, icon) for icon, title, body in STEPS], 3)
 
     html('<div class="aic-eyebrow">What\'s inside</div><div class="aic-h2">Built in 6 phases</div>')
-    _grid([card(f'{number} · {title}', f'{body}<br><span style="color:#1D4ED8;font-size:0.8rem">→ {where}</span>',
-                icon)
+    _grid([card(f'{number} · {title}', f'{body}<div class="aic-where">On: {where}</div>', icon)
            for number, ((title, body, where), icon) in enumerate(zip(PHASES, PHASE_ICONS), start=1)], 3)
 
     links = ''.join(f'<a href="{url}" target="_blank">{label}</a>' for label, url in LINKS)

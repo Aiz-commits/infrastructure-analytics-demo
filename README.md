@@ -1,6 +1,10 @@
-# Infrastructure Analytics Demo
+# AI Controller — public-works payment checks (demo)
 
-A Streamlit demonstration of construction monitoring and financial checks.
+Reads a Moroccan public-works payment statement (**décompte**), runs every check in Python, drafts the audit memo
+and the contractor email, and waits for a human decision. Live demo:
+<https://infrastructure-analytics-demo-4mfqpmmrpqmf9hamcevdrf.streamlit.app/> · Business plan and pitch deck:
+[`docs/pitch/`](docs/pitch/).
+
 **All bundled statements, quantities, contract values and reports are synthetic.**
 This public demo is for synthetic uploads only; it is not a production financial approval system.
 
@@ -10,7 +14,7 @@ older version of the demo).
 
 ## Run locally
 
-Supports Python **3.12–3.14**, including the existing Streamlit deployment’s Python 3.14 runtime. No app recreation or Python-setting change is required.
+Supports Python **3.12–3.14**, including the existing Streamlit deployment’s Python 3.14 runtime.
 
 ```bash
 python -m venv .venv
@@ -18,7 +22,6 @@ python -m venv .venv
 source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install --only-binary=:all: -r requirements.lock
-python -m scripts.reports
 streamlit run app.py
 ```
 
@@ -30,6 +33,14 @@ changing source statements, technical input, calculation code or project configu
 
 ## Pages and data separation
 
+The menu has four entries:
+
+- **🏠 Home:** what the project does, with a one-click **▶ Try it now**.
+- **🤖 AI Controller:** reads one new statement (Excel, PDF or photo), checks it, drafts an audit memo and
+  contractor email, and waits for a human Approve/Reject (see below).
+- **📊 Portfolio & Risk:** price comparison across projects and a contractor risk score (Phase 6).
+- **🗂️ Saved reports (older demo):** the first version of the project, five pages:
+
 - **Overview:** saved synthetic financial totals, ordered numerically by statement.
 - **Financial Audit:** saved continuity and arithmetic checks; only explicit `OK`
   statuses pass. Empty, missing and unknown statuses never constitute success.
@@ -40,8 +51,6 @@ changing source statements, technical input, calculation code or project configu
   in saved demo reports. Choose the worksheet to use for both preview and single-file
   analysis. Multi-file analysis requires one unambiguous supported DP sheet per file.
 - **Report Center:** downloads saved synthetic reports with validated provenance.
-- **🤖 AI Controller:** reads one new statement (Excel, PDF or photo), checks it, drafts an audit memo and
-  contractor email, and waits for a human Approve/Reject (see below).
 
 Saved reports are deliberately separate from uploaded analysis. The app displays
 their generation time and rule version. Every saved report has a `Metadata` sheet;
@@ -75,9 +84,9 @@ and drafts the audit memo and contractor email for human approval.
   - *Photo or scanned PDF:* Gemini transcribes the printed amounts and labels; Python
     parses them. Values show as "read by AI from image", the picture is shown next to
     them, and nothing is checked until you click **Confirm values**.
-  - *Examples:* **▶ Try example: PDF** and **▶ Try example: photo** call Gemini live. With
+  - *Examples:* **More examples → ▶ PDF** and **▶ Phone photo** call Gemini live. With
     no key, after the session limit, or if the call fails, they use a saved example answer
-    (badge: "Saved example answer (AI offline)") that goes through the same Python checks.
+    (badge: "Saved AI answer for this example (AI offline right now)") that goes through the same Python checks.
     Your own PDF or photo needs the consent box and a key.
 - **Limits:** `.xlsx` up to 2 MB, first sheet, max 2,000 non-empty cells sent to AI;
   PDF up to 2 MB and 3 pages; JPEG/PNG up to 5 MB. 10 AI calls per browser session,
@@ -92,7 +101,7 @@ and drafts the audit memo and contractor email for human approval.
 
 ## Public history and uptime
 
-- **What is saved:** each Approve/Reject on the two bundled synthetic examples, with the values
+- **What is saved:** each Approve/Reject on the bundled synthetic examples, with the values
   read, every check, the app-produced memo and email, and the decision (Postgres on Neon free plan).
   Power BI reads the views `v_controller_decisions` and `v_controller_findings` (see below).
 - **Never saved:** uploaded files, runs whose values were edited in "Confirm values", and any text
@@ -120,7 +129,7 @@ or reject on the phone with a PIN. Nothing is emailed or paid automatically.
   `scripts/intake.py`, `scripts/agent_store.py` (local SQLite in git-ignored `data/`),
   `automation/n8n/decompte_inbox.json` (IMAP → API → ntfy), `automation/start_*.ps1`.
 - **Runs on your PC only.** The live Streamlit site is unchanged; approvals of the bundled demo
-  files also appear in its public history, marked "via email".
+  files are saved to the same database, marked "via email" (visible in Power BI).
 
 ## Phase 4 — contract price list (BPU) checks
 
@@ -135,7 +144,7 @@ Each work line of an Excel décompte is compared with the contract's synthetic p
 - **Where the lines are:** the `DP` sheet, header `Code` in A9, one line per row from row 10 to 35
   (code, designation, unit, previous cumulative qty, month qty, unit price HT, amount HT). Totals stay on row 37.
 - **Excel only:** PDFs and photos keep working; their BPU checks show as skipped, with the reason.
-- **Try it:** *Try example: DEMO_DP_N5* has two planted BPU problems — one line billed 5 % above the BPU and one
+- **Try it:** *More examples → ▶ Excel D5* has two planted BPU problems — one line billed 5 % above the BPU and one
   line past its contract quantity — next to the two older planted problems (continuity, VAT). The arithmetic of
   every line is right: the prices are what is wrong.
 - **Everywhere:** the checks appear in the app, the French memo and email (naming the lines), the Phase 3 agent
@@ -153,7 +162,7 @@ to an Excel décompte with a line table. Two checks:
    cumulative quantity and flags only big gaps (count: at least 3 and 20 %; percent: 25 points), and only when
    more is billed than seen.
 
-- **Try it in one click:** *Try example: D5 + site photos* loads DEMO_DP_N5 with 7 synthetic site drawings
+- **Try it in one click:** *▶ Try example: D5 + site photos* (or **▶ Try it now** on Home) loads DEMO_DP_N5 with 7 synthetic site drawings
   (banner "SYNTHETIC SITE VIEW — DEMO") and saved readings (no AI call). Two planted problems: manholes billed 27,
   drawing shows 20 → "check this zone"; concrete kerbs billed with no photo.
 - **Your own photos:** name each file `<CODE>_<anything>.jpg` or `.png` (e.g. `DEMO-EP-02_north.jpg`); at most 12
@@ -299,12 +308,12 @@ CI installs runtime dependencies as binary wheels and tests Python 3.12 and 3.14
 
 Tests cover financial rounding and policy variants, both layouts, cumulative
 identities, source selection, missing/duplicate/conflicting identity, gaps, resource
-limits, report provenance, safe imports and all five Streamlit pages. GitHub Actions
+limits, report provenance, safe imports and every Streamlit page (Home, AI Controller, Portfolio & Risk and the five saved-report pages). GitHub Actions
 runs these checks on push and pull requests. Chromium browser checks were also run
 locally for the fixes; Playwright is not a runtime dependency.
 
-This remains an academic portfolio demonstration. AI extraction and report drafting
-are optional future features; deterministic financial checks remain authoritative.
+This remains an academic portfolio demonstration. AI reading and drafting are built (see AI Controller);
+every amount is still computed and checked by Python, and a human makes every decision.
 
 ## Downloaded report design
 

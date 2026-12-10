@@ -1,15 +1,12 @@
 """Public synthetic demo. Uploaded workbooks stay in the current session's memory."""
 import hashlib
+import logging
 from datetime import datetime, timezone
-from io import BytesIO
-from decimal import Decimal
-import altair as alt
 import pandas as pd
 import streamlit as st
 from scripts.ai_reader import read_with_ai
 from scripts.ai_writer import Texts, findings_json, write_texts
 from scripts.bpu import line_rows
-from scripts.audit import all_passed, audit_batch, display_frame
 from scripts.controller_checks import (AI_SOURCES, EXAMPLES_DIR, FIELDS, LABELS, SOURCE_AI, SOURCE_EDITED, SOURCE_PDF_TEXT,
                                        SOURCE_VISION, apply_edits, from_extractor, from_workbook, parse_edits,
                                        previous_from_history, review_count, run_checks)
@@ -19,14 +16,15 @@ from scripts.documents import check_limits, detect_kind
 from ui.document_section import (AI_CALL_LIMIT, UNAVAILABLE, NotCached, ai_call_allowed, read_document,
                                  upload_problem)
 from scripts.policy import load_policy
-from scripts.reports import REPORT_NAMES, verified_report
-from scripts.workbooks import MAX_FILES, preview_workbook, workbook_bytes
+from scripts.workbooks import workbook_bytes
 from ui.history_section import mark_values_edited, render_public_history, save_decision
 from ui.site_section import site_section
 from ui.portfolio_section import PORTFOLIO_PAGE, portfolio_section
 from ui.home_section import home_section
-from ui.nav import CONTROLLER_PAGE, HOME, navigation, set_source
+from ui.nav import CONTROLLER_PAGE, HOME, load_example, navigation, set_source
 from ui.style import apply_style, page_header
+from ui.saved_pages import saved_reports_page
+from ui.controller_tables import findings_frame, full_height, values_frame, values_table
 
 st.set_page_config(page_title='AI Controller · public-works payment checks', page_icon='🏗️', layout='wide')
 apply_style()
@@ -38,105 +36,18 @@ except (ValueError, KeyError, OSError) as error:
     st.error(f'Invalid project configuration: {error}')
     st.stop()
 
-with st.sidebar.expander('Financial assumptions'):
+with st.sidebar.expander('Demo settings (VAT, retention)'):
     st.write(policy.name)
     st.write(f'Retention: {policy.retention_rate:.0%}; VAT: {policy.vat_rate:.0%}; '
              f'VAT base: {policy.vat_base.replace("_", " ")}; tolerance: {policy.tolerance} DH; '
              f'rounding: half up to two decimal places. Rule version: {policy.version}.')
-    st.caption('These assumptions are not evidence of contractual entitlement or tax compliance. '
-               'Negative corrections are unsupported. Blank opening balance is zero only for an identified first statement.')
-
-
-@st.cache_data(show_spinner=False)
-def read_table(data, sheet):
-    return pd.read_excel(BytesIO(data), sheet_name=sheet)
-
-
-def report_table(filename, columns, sheet='Sheet1'):
-    data, manifest = verified_report(filename)
-    frame = read_table(data, sheet)
-    if frame.empty or not set(columns).issubset(frame.columns):
-        raise ValueError('Report is empty or its required columns are missing.')
-    st.caption(f"Saved synthetic demo report • Generated {manifest['generated_at_utc']} • {manifest['rule_version']}")
-    return frame
-
-
-def show_status(statuses, success_message):
-    values = list(statuses)
-    if all_passed(values):
-        st.success(success_message)
-    else:
-        count = sum(value != 'OK' for value in values)
-        st.warning(f'{count} record(s) require review or have missing/unknown status. No overall pass is confirmed.')
-
-
-def saved_page():
-    if page == 'Overview':
-        st.subheader('Financial Overview')
-        frame = report_table('financial_analysis.xlsx', ['Decompte', 'Cumul actuel HT', 'Travaux du mois HT'])
-        frame['Number'] = pd.to_numeric(frame['Decompte'].astype(str).str.extract(r'^D(\d+)$')[0], errors='raise')
-        if frame['Number'].isna().any() or frame['Number'].duplicated().any():
-            raise ValueError('Invalid or duplicate statement numbers in overview report.')
-        frame = frame.sort_values('Number')
-        cumulative = Decimal(str(frame['Cumul actuel HT'].iloc[-1]))
-        ratio = cumulative * (Decimal('1') + policy.vat_rate) / policy.contract_ttc
-        a, b, c = st.columns(3)
-        a.metric('Cumulative Works (DH HT)', f'{cumulative:,.2f}')
-        b.metric('Demo Contract Value (DH TTC)', f'{policy.contract_ttc:,.2f}')
-        c.metric('Indicative Contract Valuation', f'{ratio:.2%}')
-        st.caption('Indicative gross works valuation before retention, using the configured VAT rate. '
-                   'This is not physical progress or a certified payment amount.')
-        for title, column, chart_type in [('Cumulative Financial Evolution', 'Cumul actuel HT', 'line'),
-                                          ('Works Recorded per Decompte', 'Travaux du mois HT', 'bar')]:
-            st.subheader(title)
-            chart = alt.Chart(frame).mark_line(point=True) if chart_type == 'line' else alt.Chart(frame).mark_bar()
-            st.altair_chart(chart.encode(x=alt.X('Decompte:N', sort=frame['Decompte'].tolist()),
-                                         y=alt.Y(f'{column}:Q', axis=alt.Axis(format=',.0f')),
-                                         tooltip=['Decompte', alt.Tooltip(f'{column}:Q', format=',.2f')]), width='stretch')
-        st.dataframe(frame.drop(columns='Number'), hide_index=True, width='stretch')
-    elif page == 'Financial Audit':
-        st.header('🔍 Financial Audit')
-        st.caption('These are saved demo results, independent of your uploaded analysis.')
-        continuity = report_table('financial_audit.xlsx', ['Comparison', 'Difference DH', 'Status'])
-        st.subheader('Cumulative Continuity Checks')
-        st.dataframe(continuity, hide_index=True, width='stretch')
-        show_status(continuity['Status'], 'All saved demo continuity checks passed.')
-        taxes = report_table('verification_retention_tva.xlsx', ['Décompte', 'Statut'])
-        st.subheader('Retention, VAT and TTC Verification')
-        st.dataframe(taxes, hide_index=True, width='stretch')
-        show_status(taxes['Statut'], 'All saved demo arithmetic checks passed under the displayed assumptions.')
-    elif page == 'Technical Monitoring':
-        st.header('🏗️ Technical Monitoring')
-        technical = report_table('audit_technique_valide.xlsx', ['Categorie', 'Statut validation', 'Review reason'], 'Controle_D3_D4')
-        a, b, c = st.columns(3)
-        a.metric('Work Items Examined', len(technical))
-        b.metric('Passed Checks', int((technical['Statut validation'] == 'OK').sum()))
-        c.metric('Records Requiring Review', int((technical['Statut validation'] != 'OK').sum()))
-        categories = technical['Categorie'].dropna().unique().tolist()
-        selected = st.selectbox('Select Construction Category', categories)
-        filtered = technical[technical['Categorie'] == selected]
-        st.dataframe(filtered, hide_index=True, width='stretch')
-        st.bar_chart(filtered['Statut validation'].fillna('MISSING DATA').value_counts())
-        st.caption('Quantity arithmetic and contract-quantity screening only. Manual demo flags are explicitly explained; '
-                   'they do not prove construction errors or validate D3 source measurements.')
-    elif page == 'Report Center':
-        st.header('📥 Report Download Center')
-        st.write('Download traceable, saved synthetic demo reports. Uploaded documents do not refresh these files.')
-        for label, filename in REPORT_NAMES.items():
-            try:
-                data, manifest = verified_report(filename)
-                st.download_button(label=f'Download {label}', data=data, file_name=filename,
-                                   mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', key=filename)
-            except ValueError as error:
-                st.warning(f'{label}: {error}')
+    st.caption('Demo settings only — not legal or tax advice. Negative corrections are not supported.')
 
 
 PRIVACY_TEXT = ('This file contains no confidential data. It will be sent to Google Gemini (free tier), '
                 'which may use it to improve its products.')
-ICONS = {'OK': '✅ OK', 'WARNING': '⚠️ WARNING', 'REVIEW': '⚠️ REVIEW', 'SKIPPED': '⏭️ SKIPPED'}
 VISION_NOTICE = ('These numbers were typed by the AI from the picture. '
                  'Compare each one with the document before confirming.')
-
 
 
 def gemini_key():
@@ -197,18 +108,12 @@ def read_workbook(source, key, allow_ai):
         return None, UNAVAILABLE
 
 
-def values_frame(statement):
-    return pd.DataFrame([{'Field': LABELS[f], 'Value DH': None if v.value is None else float(v.value),
-                          'Cell': v.cell or 'not found', 'Source': v.source, 'Uncertain': 'yes' if v.uncertain else ''}
-                         for f, v in ((f, statement.values[f]) for f in FIELDS)])
-
-
 def confirm_values(statement, digest, source=None):
     confirmed = st.session_state.setdefault('ctrl_confirmed', {})
     if digest in confirmed:
         return confirmed[digest]
-    st.warning('Some values were found by AI. Check them, correct them if needed, then click Confirm. '
-               'No check runs before you confirm.')
+    st.warning('These values were read by AI (or taken from its saved answer for this example). Check them, '
+               'correct them if needed, then click **Confirm values**. No check runs before you confirm.')
     sources = {v.source for v in statement.values.values()}
     if SOURCE_VISION in sources:
         st.warning(VISION_NOTICE)
@@ -229,7 +134,7 @@ def confirm_values(statement, digest, source=None):
                             hide_index=True, width='stretch', key=f'ctrl_editor_{digest[:12]}')
     a, b = st.columns(2)
     project = a.text_input('Project', value=statement.project, key=f'ctrl_project_{digest[:12]}')
-    number = b.number_input('Statement number', min_value=0, max_value=10000, step=1,
+    number = b.number_input('Décompte number (D5 = 5)', min_value=0, max_value=10000, step=1,
                             value=statement.number or 0, key=f'ctrl_number_{digest[:12]}')
     if not st.button('Confirm values', key='ctrl_confirm', type='primary'):
         return None
@@ -258,19 +163,15 @@ def previous_values(source, previous_upload):
         return None
 
 
-def findings_frame(findings):
-    return pd.DataFrame([{'Check': f.title, 'Status': ICONS[f.severity],
-                          'Difference DH': '' if f.difference is None else f'{f.difference:,.2f}',
-                          'Evidence': f.evidence} for f in findings])
-
-
 def review_texts(texts, source, statement, tag):
     memo = st.text_area('📝 Audit memo', texts.memo, height=280, key=f'ctrl_memo_{tag}')
     subject = st.text_input('✉️ Email subject', texts.email_subject, key=f'ctrl_subject_{tag}')
     body = st.text_area('✉️ Email to contractor', texts.email_body, height=280, key=f'ctrl_body_{tag}')
+    st.caption('Your decision on this memo and email. Approving records it and lets you download both files — '
+               'nothing is sent or paid.')
     a, b = st.columns(2)
-    clicked = 'Approved' if a.button('✅ Approve', key='ctrl_approve') else None
-    clicked = 'Rejected' if b.button('❌ Reject', key='ctrl_reject') else clicked
+    clicked = 'Approved' if a.button('✅ Approve memo & email', key='ctrl_approve', width='stretch') else None
+    clicked = 'Rejected' if b.button('❌ Reject draft', key='ctrl_reject', width='stretch') else clicked
     decisions = st.session_state.setdefault('ctrl_decisions', {})
     new_click = None
     if clicked:
@@ -287,30 +188,31 @@ def review_texts(texts, source, statement, tag):
     st.success(f'Approved by reviewer — {now:%Y-%m-%d %H:%M UTC}. Nothing was emailed; download the files below.')
     stem = f'D{statement.number}' if statement.number else 'decompte'
     c, d = st.columns(2)
-    c.download_button('⬇ memo.md', memo_markdown(final, statement.project, statement.number, decision, now),
+    c.download_button('⬇ Download memo (.md)', memo_markdown(final, statement.project, statement.number, decision, now),
                       file_name=f'audit_memo_{stem}.md', mime='text/markdown', key='ctrl_dl_memo')
-    d.download_button('⬇ email.eml', email_eml(final, now), file_name=f'email_{stem}.eml',
+    d.download_button('⬇ Download email (.eml)', email_eml(final, now), file_name=f'email_{stem}.eml',
                       mime='message/rfc822', key='ctrl_dl_eml')
     return decision, new_click
 
 
 def controller_page():
-    page_header(CONTROLLER_PAGE, 'Python does every calculation; the AI only reads and drafts text. A human approves.')
+    page_header(CONTROLLER_PAGE, 'A décompte (DP) is the monthly payment statement a contractor sends — "D5" is '
+                'statement no. 5. Python does every calculation; the AI only reads and drafts text. You decide.')
     key = gemini_key()
     if not key:
-        st.info('AI offline — template mode')
+        st.info('AI offline right now: the examples use saved AI answers and the memo uses a template. '
+                'Every check still runs in Python.')
     progress = st.empty()
-    steps = {'Receive': '⏳', 'Read': '⏳', 'Check': '⏳', 'Explain': '⏳', 'Review': '⏳'}
+    steps = {'Receive': '⏳', 'Read': '⏳', 'Check': '⏳', 'Explain': '⏳', 'Decide': '⏳'}
     show = lambda: progress.markdown('  '.join(f'**Step {i} {name}** {mark}' for i, (name, mark) in
                                                enumerate(steps.items(), start=1)))
     if st.button('▶ Try example: D5 + site photos', key='ctrl_example_site', type='primary'):
-        set_source('DEMO_DP_N5.xlsx', (EXAMPLES_DIR / 'DEMO_DP_N5.xlsx').read_bytes(), True)
-        st.session_state['ctrl_site_example'] = True
+        load_example(EXAMPLES_DIR / 'DEMO_DP_N5.xlsx', site=True)
     with st.expander('More examples (Excel, new layout, PDF, photo)'):
         a, b, c, d = st.columns(4)
         for column, (label, name, button_key) in zip((a, b, c, d), (
                 ('Excel D5', 'DEMO_DP_N5.xlsx', 'ctrl_example'),
-                ('New layout (AI)', 'DEMO_DP_N5_NEW_LAYOUT.xlsx', 'ctrl_example_new'),
+                ('New layout (uses AI)', 'DEMO_DP_N5_NEW_LAYOUT.xlsx', 'ctrl_example_new'),
                 ('PDF', 'DEMO_DP_N5.pdf', 'ctrl_example_pdf'), ('Phone photo', 'DEMO_DP_N5_PHOTO.jpg', 'ctrl_example_photo'))):
             if column.button(f'▶ {label}', key=button_key, width='stretch'):
                 set_source(name, (EXAMPLES_DIR / name).read_bytes(), True)
@@ -356,7 +258,7 @@ def controller_page():
     steps['Read'] = '✅'
     st.session_state['ctrl_statement'] = statement
     st.subheader('Values read')
-    st.dataframe(values_frame(statement), hide_index=True, width='stretch')
+    values_table(statement)
     site_findings, photos_key = site_section(statement, source, key, allow_ai, policy)
     findings = run_checks(statement, previous_values(source, previous_upload), policy) + site_findings
     review_tag = f'{source["digest"][:12]}{photos_key[:8]}_{language}'
@@ -365,11 +267,15 @@ def controller_page():
         review_tag, datetime.now(timezone.utc))
     steps['Check'] = '⚠️' if review_count(findings) else '✅'
     st.subheader('Checks')
-    st.dataframe(findings_frame(findings), hide_index=True, width='stretch')
+    st.dataframe(findings_frame(findings), hide_index=True, width='stretch', height=full_height(len(findings)))
     lines = line_rows(statement, policy)
     if lines:
         st.subheader('Lines vs price list (BPU)')
-        st.dataframe(pd.DataFrame(lines), hide_index=True, width='stretch')
+        table = pd.DataFrame(lines)
+        if 'Status' in table:
+            table = table[['Status'] + [c for c in table.columns if c != 'Status']]
+        st.dataframe(table, hide_index=True, width='stretch', height=full_height(len(table)),
+                     column_config={'Status': st.column_config.TextColumn(width='medium')})
     texts, cache_key = None, (source['digest'] + photos_key, language)
     if key and allow_ai:
         failed = st.session_state.setdefault('ctrl_ai_failed', set())
@@ -398,7 +304,7 @@ def controller_page():
         save_decision(source=source, statement=statement, findings=findings, app_texts=texts, final_texts=final,
                       decision=clicked, decided_at=decided_at, opened_at=opened_at, language=language,
                       read_method=read_method, rule_version=policy.version)
-    steps['Review'] = {'Approved': '✅', 'Rejected': '❌'}.get(decision, '⏳')
+    steps['Decide'] = {'Approved': '✅', 'Rejected': '❌'}.get(decision, '👉')
     show()
     trail = st.session_state.get('ctrl_trail', [])
     if trail:
@@ -412,72 +318,13 @@ elif page == CONTROLLER_PAGE:
     try:
         controller_page()
     except Exception:
-        st.error('Cannot analyze this workbook. Check its format, or try a standard-layout décompte.')
+        logging.exception('AI Controller page failed')
+        st.error('Cannot analyze this file. Check its format, or try one of the examples above.')
     try:
         render_public_history()
     except Exception:
         st.info('Public history is temporarily unavailable.')
 elif page == PORTFOLIO_PAGE:
     portfolio_section()
-elif page != 'Document Analysis':
-    try:
-        saved_page()
-    except (ValueError, KeyError, OSError, IndexError) as error:
-        st.error(f'Demo report unavailable: {error}')
-        st.info('To rebuild saved demo reports locally: python -m scripts.reports. Document Analysis remains available.')
 else:
-    st.header('📤 Excel Document Import')
-    st.caption('Session-only analysis. Files are not written to disk or added to saved demo reports. '
-               'Limits: 10 MiB per file, 50 MiB expanded, 20 sheets, 10,000 rows and 200 columns.')
-    st.caption('Formula cells use saved cached results; recalculate and save the workbook before upload. Cache freshness cannot be certified here.')
-    uploaded = st.file_uploader('Choose a synthetic Excel document', type=['xlsx'], key='decompte_upload')
-    if uploaded is not None:
-        try:
-            data = workbook_bytes(uploaded)
-            names, _ = preview_workbook(data)
-            selected_sheet = st.selectbox('Select Worksheet for Preview and Analysis', names)
-            _, rows = preview_workbook(data, selected_sheet)
-            preview = pd.DataFrame(rows).dropna(how='all').dropna(axis=1, how='all')
-            st.subheader('Worksheet Preview — first 30 rows')
-            st.dataframe(preview.fillna('').astype(str), hide_index=True, width='stretch')
-            result = extract_decompte(data, sheet_name=selected_sheet, policy=policy)
-            st.subheader('Automatic Financial Verification')
-            a, b, c = st.columns(3)
-            a.metric('Executed Works (DH HT)', f"{result['Works HT']:,.2f}")
-            b.metric('Retention (DH)', f"{result['Retention']:,.2f}")
-            c.metric('Total TTC (DH)', f"{result['TTC']:,.2f}")
-            if result['Status'] == 'OK':
-                st.success('Statement arithmetic and cumulative identity passed under the displayed assumptions.')
-            else:
-                st.warning(f"{result['Status']}: {result['Validation issues']}")
-            st.dataframe(display_frame([result]), hide_index=True, width='stretch')
-            st.caption('Single-statement checks do not certify continuity with another statement.')
-        except ValueError as error:
-            st.error(str(error))
-        except Exception:
-            st.error('Cannot analyze this workbook. Check its format and supported summary layout.')
-
-    st.header('📊 Multi-Decompte Analysis')
-    st.caption(f'Upload 2–{MAX_FILES} consecutive statements from one project (50 MiB total). '
-               'Statement identity comes from the source heading or explicit metadata; filename numbers are cross-checked.')
-    multi_files = st.file_uploader('Upload several synthetic decompte Excel files', type=['xlsx'],
-                                   accept_multiple_files=True, key='multi_decompte_upload')
-    if multi_files:
-        batch = audit_batch([(file.name, file) for file in multi_files], policy)
-        if batch.records:
-            st.subheader('Automatic Financial Comparison')
-            st.dataframe(display_frame(batch.records), hide_index=True, width='stretch')
-        st.subheader('Financial Continuity Audit')
-        if batch.comparisons:
-            st.dataframe(display_frame(batch.comparisons), hide_index=True, width='stretch')
-        a, b, c = st.columns(3)
-        a.metric('Inputs Received', batch.requested)
-        b.metric('Inputs Parsed', len(batch.records))
-        c.metric('Continuity Checks Passed', sum(row['Status'] == 'OK' for row in batch.comparisons))
-        if batch.status == 'OK':
-            st.success('All uploaded statements and all continuity checks passed under the displayed assumptions.')
-        else:
-            st.warning('Audit incomplete or requires review. No overall pass is confirmed.')
-            for issue in batch.issues:
-                st.write(f'• {issue}')
-        st.caption('Differences require source verification and do not establish accounting errors.')
+    saved_reports_page(page, policy)
