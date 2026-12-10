@@ -11,3 +11,6 @@ venv/
 *.egg-info/
 data/*.sqlite
 data/agent_files/
+
+# Internal planning notes, kept on this PC only (not public)
+private-notes/

@@ -2,8 +2,6 @@
 
 Streamlit is the working tool, and this report is the management view. It answers one question: **how much has been billed against the contract, where are the problems, and how fast do we decide?**
 
-Spec: `docs/superpowers/specs/2026-11-25-powerbi-dashboard-design.md`.
-
 | Page | Source | Footer label |
 |---|---|---|
 | 1. Live app activity | Neon: decisions saved by the live app | Live app history — synthetic examples only |
