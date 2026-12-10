@@ -160,6 +160,23 @@ to an Excel décompte with a line table. Two checks:
   photos). Public history groups them as "site photos". Streamlit only: not in the email agent or phone page.
 - **Regenerate the drawings:** `python -m scripts.generate_site_photos`.
 
+## Phase 6 — Portfolio & Risk + startup pitch
+
+The **📊 Portfolio & Risk** page shows what the AI Controller gives a client with many projects. Python only,
+no AI, no database (it reads the fixed-seed synthetic portfolio and `contract/PORTFOLIO_PRICES.csv`).
+
+- **Price check:** the unit price of each price-list item on 4 synthetic projects, the median, and each price's
+  % vs the median. More than +10 % is highlighted. Three planted outliers (manholes +22 %, asphalt +15 %, kerbs +12 %).
+- **Contractor risk (0–100):** four factors of 0–25 points — statement errors, missing statements, prices above
+  market, slow approvals. Bands Low / Medium / High, with the top two reasons in plain words. A score says where to
+  look first, not that anything is wrong. The formula is on the page.
+- **Regenerate the prices:** `python -m scripts.benchmark --prices contract/PORTFOLIO_PRICES.csv`.
+
+The pitch documents are in [`docs/pitch/`](docs/pitch/): the [business plan](docs/pitch/business_plan.pdf)
+(sources and assumptions included) and the 10-slide [pitch deck](docs/pitch/pitch_deck.pdf)
+([PPTX](docs/pitch/pitch_deck.pptx), rebuilt with `python -m scripts.pitch_deck docs/pitch/pitch_deck.pptx`,
+dev requirements only). The ask is a 3-month pilot.
+
 ## Power BI management dashboard
 
 A 4-page Power BI report built on SQL views. Streamlit stays the working tool; Power BI is the
