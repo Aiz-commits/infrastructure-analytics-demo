@@ -23,13 +23,14 @@ from scripts.reports import REPORT_NAMES, verified_report
 from scripts.workbooks import MAX_FILES, preview_workbook, workbook_bytes
 from ui.history_section import mark_values_edited, render_public_history, save_decision
 from ui.site_section import site_section
+from ui.portfolio_section import PORTFOLIO_PAGE, portfolio_section
 
 CONTROLLER_PAGE = '🤖 AI Controller'
 st.set_page_config(page_title='Construction Project Monitoring', page_icon='🏗️', layout='wide')
 st.sidebar.title('🏗️ Infrastructure Analytics Demo')
 st.sidebar.caption('Construction Monitoring System')
 page = st.sidebar.radio('Go to', ['Overview', 'Financial Audit', 'Technical Monitoring', 'Document Analysis', 'Report Center',
-                                  CONTROLLER_PAGE])
+                                  CONTROLLER_PAGE, PORTFOLIO_PAGE])
 st.sidebar.info('Synthetic demonstration. Uploads do not update the saved demo reports.')
 st.title('🏗️ Infrastructure Analytics Demo | Project Monitoring')
 st.info('DEMO VERSION — All bundled data are synthetic. Use synthetic documents only in this public demo.')
@@ -426,6 +427,8 @@ if page == CONTROLLER_PAGE:
         render_public_history()
     except Exception:
         st.info('Public history is temporarily unavailable.')
+elif page == PORTFOLIO_PAGE:
+    portfolio_section()
 elif page != 'Document Analysis':
     try:
         saved_page()
