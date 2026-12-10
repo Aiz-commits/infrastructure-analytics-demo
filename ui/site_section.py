@@ -84,7 +84,8 @@ def site_section(statement, source, key, allow_ai, policy):
         else:
             observations[photo.name] = None
             reasons.add('offline' if photo.code in billed else None)
-    st.dataframe(pd.DataFrame(site_rows(statement, photos, observations, items)), hide_index=True, width='stretch')
+    st.dataframe(pd.DataFrame(site_rows(statement, photos, observations, items)), hide_index=True, width='stretch',
+                 column_config={'Status': st.column_config.TextColumn(width='medium')})
     st.caption(CAPTION + (' Saved example readings (no AI call).' if example else ''))
     if 'limit' in reasons:
         st.caption(f'AI limit reached for this session ({AI_CALL_LIMIT} calls); some photos were not read.')

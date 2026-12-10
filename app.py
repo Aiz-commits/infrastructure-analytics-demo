@@ -274,7 +274,8 @@ def controller_page():
         table = pd.DataFrame(lines)
         if 'Status' in table:
             table = table[['Status'] + [c for c in table.columns if c != 'Status']]
-        st.dataframe(table, hide_index=True, width='stretch', height=full_height(len(table)))
+        st.dataframe(table, hide_index=True, width='stretch', height=full_height(len(table)),
+                     column_config={'Status': st.column_config.TextColumn(width='medium')})
     texts, cache_key = None, (source['digest'] + photos_key, language)
     if key and allow_ai:
         failed = st.session_state.setdefault('ctrl_ai_failed', set())

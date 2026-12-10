@@ -58,7 +58,12 @@ def report_table(filename, columns, sheet='Sheet1'):
 
 
 def _show(frame, **kwargs):
-    st.dataframe(frame.rename(columns=COLUMNS).fillna('—'), hide_index=True, width='stretch', **kwargs)
+    """English column names, '—' for blanks, thousands separators on every number column."""
+    frame = frame.rename(columns=COLUMNS)
+    numbers = {c: st.column_config.NumberColumn(format='localized')
+               for c in frame.columns if pd.api.types.is_numeric_dtype(frame[c])}
+    st.dataframe(frame.fillna({c: '—' for c in frame.columns if c not in numbers}), hide_index=True,
+                 width='stretch', column_config=numbers, **kwargs)
 
 
 def show_status(statuses, success_message):
@@ -122,6 +127,8 @@ def _technical():
     categories = technical['Categorie'].dropna().unique().tolist()
     selected = st.selectbox('Work category (code)', categories)
     shown = technical[technical['Categorie'] == selected].drop(columns=['Categorie'])
+    first = [c for c in ('Statut validation', 'Code', 'Designation D4') if c in shown.columns]
+    shown = shown[first + [c for c in shown.columns if c not in first]]
     _show(shown)
     st.caption('Quantity arithmetic and contract-quantity check only (D3 → D4). A flag means "look at this", '
                'not a proven construction error.')
