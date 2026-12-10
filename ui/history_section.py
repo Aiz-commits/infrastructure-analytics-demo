@@ -102,13 +102,13 @@ def render_public_history():
         return
     a, b, c, d = st.columns(4)
     a.metric('Runs saved', counts['runs'])
-    b.metric('Approved', counts['approved'])
-    c.metric('Rejected', counts['rejected'])
+    b.metric('Memos approved', counts['approved'])
+    c.metric('Memos rejected', counts['rejected'])
     d.metric('Problems flagged', counts['problems'])
     if latest:
         st.dataframe(pd.DataFrame([{
             'Date/time (UTC)': format_utc(row['decided_at']), 'File': row['file_name'],
-            'Decision': row['decision'], 'AI text': 'yes' if row['ai_used_text'] else 'no',
-            'Problems': row['review_count']} for row in latest]), hide_index=True, width='stretch')
+            'Decision': row['decision'], 'AI-drafted memo': 'yes' if row['ai_used_text'] else 'no',
+            'Problems flagged': row['review_count']} for row in latest]), hide_index=True, width='stretch')
     st.caption('Only Approve/Reject decisions on the bundled synthetic examples are saved. '
                'Uploads and visitor-typed text are never stored.')

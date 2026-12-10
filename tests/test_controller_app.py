@@ -47,7 +47,7 @@ def test_try_example_template_mode():
     app = click(open_page(), 'ctrl_example')
     assert not app.exception
     text = all_text(app)
-    assert 'AI offline — template mode' in text
+    assert 'AI offline right now' in text
     assert text.count('REVIEW') >= 2
     assert '12,300.00' in text or '12 300,00' in text
     assert any('demande de justification' in area.value or 'request for justification' in area.value
@@ -107,14 +107,14 @@ def test_unexpected_error_shows_message():
     with patch('scripts.controller_checks.run_checks', side_effect=RuntimeError('boom')):
         app = click(open_page(), 'ctrl_example')
     assert not app.exception
-    assert any('Cannot analyze this workbook' in message.value for message in app.error)
+    assert any('Cannot analyze this file' in message.value for message in app.error)
     assert 'boom' not in all_text(app)
 
 
 PDF_BYTES = (ROOT / 'controller_examples' / 'DEMO_DP_N5.pdf').read_bytes()
 PHOTO_BYTES = (ROOT / 'controller_examples' / 'DEMO_DP_N5_PHOTO.jpg').read_bytes()
 PHOTO_ANSWER = (ROOT / 'controller_examples' / 'DEMO_DP_N5_PHOTO.jpg.answer.json').read_text(encoding='utf-8')
-BADGE = 'Saved example answer (AI offline)'
+BADGE = 'Saved AI answer for this example (AI offline right now)'
 
 
 def confirm_then_check(app):
