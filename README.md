@@ -168,7 +168,7 @@ no AI, no database (it reads the fixed-seed synthetic portfolio and `contract/PO
 - **Price check:** the unit price of each price-list item on 4 synthetic projects, the median, and each price's
   % vs the median. More than +10 % is highlighted. Three planted outliers (manholes +22 %, asphalt +15 %, kerbs +12 %).
 - **Contractor risk (0–100):** four factors of 0–25 points — statement errors, missing statements, prices above
-  market, slow approvals. Bands Low / Medium / High, with the top two reasons in plain words. A score says where to
+  the median, slow approvals. Bands Low / Medium / High, with the top two reasons in plain words. A score says where to
   look first, not that anything is wrong. The formula is on the page.
 - **Regenerate the prices:** `python -m scripts.benchmark --prices contract/PORTFOLIO_PRICES.csv`.
 

@@ -32,3 +32,9 @@ def test_portfolio_page_csv_error(tmp_path):
         app = run_page(PAGE)
     assert not app.exception
     assert 'Portfolio data unavailable.' in [e.value for e in app.error]
+
+
+def test_risk_columns_split():
+    app = run_page(PAGE)
+    columns = list(app.dataframe[0].value.columns)
+    assert 'Main reason' in columns and 'Also' in columns and 'Why' not in columns

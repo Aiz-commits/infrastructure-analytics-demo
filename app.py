@@ -295,35 +295,32 @@ def review_texts(texts, source, statement, tag):
 
 
 def controller_page():
-    st.header(CONTROLLER_PAGE)
-    st.caption('A digital junior auditor. Python does every calculation; the AI only locates cells and drafts text. '
-               'A human approves. Nothing is emailed.')
+    page_header(CONTROLLER_PAGE, 'Python does every calculation; the AI only reads and drafts text. A human approves.')
     key = gemini_key()
-    language = 'fr' if st.selectbox('Language', ['Français', 'English'], key='ctrl_lang') == 'Français' else 'en'
     if not key:
         st.info('AI offline — template mode')
     progress = st.empty()
     steps = {'Receive': '⏳', 'Read': '⏳', 'Check': '⏳', 'Explain': '⏳', 'Review': '⏳'}
     show = lambda: progress.markdown('  '.join(f'**Step {i} {name}** {mark}' for i, (name, mark) in
                                                enumerate(steps.items(), start=1)))
-    a, b = st.columns(2)
-    if a.button('▶ Try example: DEMO_DP_N5', key='ctrl_example'):
-        set_source('DEMO_DP_N5.xlsx', (EXAMPLES_DIR / 'DEMO_DP_N5.xlsx').read_bytes(), True)
-    if b.button('▶ Try example: new layout (AI reading)', key='ctrl_example_new'):
-        set_source('DEMO_DP_N5_NEW_LAYOUT.xlsx', (EXAMPLES_DIR / 'DEMO_DP_N5_NEW_LAYOUT.xlsx').read_bytes(), True)
-    c, d = st.columns(2)
-    if c.button('▶ Try example: PDF', key='ctrl_example_pdf'):
-        set_source('DEMO_DP_N5.pdf', (EXAMPLES_DIR / 'DEMO_DP_N5.pdf').read_bytes(), True)
-    if d.button('▶ Try example: photo', key='ctrl_example_photo'):
-        set_source('DEMO_DP_N5_PHOTO.jpg', (EXAMPLES_DIR / 'DEMO_DP_N5_PHOTO.jpg').read_bytes(), True)
     if st.button('▶ Try example: D5 + site photos', key='ctrl_example_site', type='primary'):
         set_source('DEMO_DP_N5.xlsx', (EXAMPLES_DIR / 'DEMO_DP_N5.xlsx').read_bytes(), True)
         st.session_state['ctrl_site_example'] = True
+    with st.expander('More examples (Excel, new layout, PDF, photo)'):
+        a, b, c, d = st.columns(4)
+        for column, (label, name, button_key) in zip((a, b, c, d), (
+                ('Excel D5', 'DEMO_DP_N5.xlsx', 'ctrl_example'),
+                ('New layout (AI)', 'DEMO_DP_N5_NEW_LAYOUT.xlsx', 'ctrl_example_new'),
+                ('PDF', 'DEMO_DP_N5.pdf', 'ctrl_example_pdf'), ('Phone photo', 'DEMO_DP_N5_PHOTO.jpg', 'ctrl_example_photo'))):
+            if column.button(f'▶ {label}', key=button_key, width='stretch'):
+                set_source(name, (EXAMPLES_DIR / name).read_bytes(), True)
     uploaded = st.file_uploader('Or upload your own synthetic décompte (.xlsx, .pdf, .jpg, .png)',
                                 type=['xlsx', 'pdf', 'jpg', 'jpeg', 'png'], key='ctrl_upload')
     privacy = st.checkbox(PRIVACY_TEXT, key='ctrl_privacy')
-    previous_upload = st.file_uploader('Optional: the previous décompte, for continuity and sequence checks',
-                                       type=['xlsx'], key='ctrl_prev_upload')
+    with st.expander('Options: memo language, previous décompte'):
+        language = 'fr' if st.selectbox('Language', ['Français', 'English'], key='ctrl_lang') == 'Français' else 'en'
+        previous_upload = st.file_uploader('Optional: the previous décompte, for continuity and sequence checks',
+                                           type=['xlsx'], key='ctrl_prev_upload')
     if uploaded is not None:
         data = uploaded.getvalue()
         digest = hashlib.sha256(data).hexdigest()

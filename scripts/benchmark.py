@@ -12,7 +12,7 @@ import random
 import statistics
 from collections import defaultdict
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from . import portfolio
 from .bpu import BPU_FILE, load_bpu
@@ -30,7 +30,7 @@ PLANTED_PRICES = {
 }
 COLUMNS = ('Project', 'Code', 'Unit price HT')
 
-FACTORS = ('Statement errors', 'Missing statements', 'Prices above market', 'Slow approvals')
+FACTORS = ('Statement errors', 'Missing statements', 'Prices above the median', 'Slow approvals')
 FACTOR_CAP = Decimal('25')
 ERRORS_WEIGHT = Decimal('50')     # 50 % of statements with a REVIEW finding -> 25 points.
 GAP_POINTS = Decimal('12.5')      # Per statement number never sent.
@@ -94,7 +94,7 @@ def write_prices(path, rows):
 def load_prices(path=None):
     """-> {(project, code): Decimal}. A bad file raises ValueError: it is our own synthetic data, so fail loudly."""
     prices = {}
-    with open(path or PRICES_FILE, encoding='utf-8', newline='') as handle:
+    with open(path or PRICES_FILE, encoding='utf-8-sig', newline='') as handle:
         for row in csv.DictReader(handle):
             project = (row.get('Project') or '').strip()
             code = (row.get('Code') or '').strip().upper()
@@ -125,7 +125,8 @@ def price_table(prices, bpu, projects=None):
             continue
         median = amount(statistics.median(present))
         pct = {name: None if v is None else amount((v - median) / median * 100) for name, v in cells.items()}
-        flagged = frozenset(name for name, p in pct.items() if p is not None and p > ABOVE_MARKET_PCT)
+        flagged = frozenset(name for name, p in pct.items()  # Flag on the % as shown (1 decimal).
+                            if p is not None and p.quantize(Decimal('0.1'), ROUND_HALF_UP) > ABOVE_MARKET_PCT)
         rows.append(PriceRow(code, item.designation, item.unit, cells, median, pct, flagged))
     return rows
 
@@ -135,7 +136,8 @@ def _cap(value):
 
 
 def _band(score):
-    return next(label for limit, label in BANDS if score <= limit)
+    shown = score.quantize(Decimal('1'), ROUND_HALF_UP)  # Band follows the score as shown (no decimals).
+    return next(label for limit, label in BANDS if shown <= limit)
 
 
 def _reason(factor, points, facts, first=True):
@@ -146,7 +148,7 @@ def _reason(factor, points, facts, first=True):
     if factor == 'Missing statements':
         gaps = facts['gaps']
         return f'{gaps} statement number{" was" if gaps == 1 else "s were"} never sent'
-    if factor == 'Prices above market':
+    if factor == 'Prices above the median':
         return (f'{facts["flagged"]} of {facts["cells"]} prices are more than '
                 f'{ABOVE_MARKET_PCT:.0f}% above the median')
     return f'Median approval time {facts["median_days"]:.1f} days (target {portfolio.TARGET_DAYS:.0f})'
@@ -176,7 +178,7 @@ def risk_scores(generated=None, table=None):
         points = {
             'Statement errors': _cap(Decimal(errors) / len(own) * ERRORS_WEIGHT) if own else _cap(0),
             'Missing statements': _cap(GAP_POINTS * gaps),
-            'Prices above market': _cap(Decimal(flagged) / len(cells) * PRICES_WEIGHT) if cells else _cap(0),
+            'Prices above the median': _cap(Decimal(flagged) / len(cells) * PRICES_WEIGHT) if cells else _cap(0),
             'Slow approvals': _cap((median_days - portfolio.TARGET_DAYS) * SLOW_PER_DAY)
             if median_days is not None else _cap(0),
         }
