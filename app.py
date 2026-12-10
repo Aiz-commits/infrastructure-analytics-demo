@@ -24,16 +24,13 @@ from scripts.workbooks import MAX_FILES, preview_workbook, workbook_bytes
 from ui.history_section import mark_values_edited, render_public_history, save_decision
 from ui.site_section import site_section
 from ui.portfolio_section import PORTFOLIO_PAGE, portfolio_section
+from ui.home_section import home_section
+from ui.nav import CONTROLLER_PAGE, HOME, navigation, set_source
+from ui.style import apply_style, page_header
 
-CONTROLLER_PAGE = '🤖 AI Controller'
-st.set_page_config(page_title='Construction Project Monitoring', page_icon='🏗️', layout='wide')
-st.sidebar.title('🏗️ Infrastructure Analytics Demo')
-st.sidebar.caption('Construction Monitoring System')
-page = st.sidebar.radio('Go to', ['Overview', 'Financial Audit', 'Technical Monitoring', 'Document Analysis', 'Report Center',
-                                  CONTROLLER_PAGE, PORTFOLIO_PAGE])
-st.sidebar.info('Synthetic demonstration. Uploads do not update the saved demo reports.')
-st.title('🏗️ Infrastructure Analytics Demo | Project Monitoring')
-st.info('DEMO VERSION — All bundled data are synthetic. Use synthetic documents only in this public demo.')
+st.set_page_config(page_title='AI Controller · public-works payment checks', page_icon='🏗️', layout='wide')
+apply_style()
+page = navigation()
 
 try:
     policy = load_policy()
@@ -41,7 +38,7 @@ except (ValueError, KeyError, OSError) as error:
     st.error(f'Invalid project configuration: {error}')
     st.stop()
 
-with st.expander('Financial assumptions used in this demo'):
+with st.sidebar.expander('Financial assumptions'):
     st.write(policy.name)
     st.write(f'Retention: {policy.retention_rate:.0%}; VAT: {policy.vat_rate:.0%}; '
              f'VAT base: {policy.vat_base.replace("_", " ")}; tolerance: {policy.tolerance} DH; '
@@ -164,12 +161,6 @@ def cached_texts(digest, language, payload, _findings, _key, project, number):
     if not texts.ai_used:
         raise NotCached()
     return texts
-
-
-def set_source(name, data, example):
-    st.session_state['ctrl_source'] = {'name': name, 'data': data, 'example': example,
-                                       'digest': hashlib.sha256(data).hexdigest()}
-    st.session_state['ctrl_site_example'] = False
 
 
 def read_values(source, key, allow_ai):
@@ -418,7 +409,9 @@ def controller_page():
         st.dataframe(pd.DataFrame(trail), hide_index=True, width='stretch')
 
 
-if page == CONTROLLER_PAGE:
+if page == HOME:
+    home_section()
+elif page == CONTROLLER_PAGE:
     try:
         controller_page()
     except Exception:
