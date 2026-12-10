@@ -3,6 +3,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 from streamlit.runtime.uploaded_file_manager import UploadedFile, UploadedFileRec
 from scripts.policy import ROOT
+from ui.nav import OLD_PAGES, OLDER
 
 
 def run_page(page, files=None, single=None):
@@ -10,7 +11,11 @@ def run_page(page, files=None, single=None):
         return files if kwargs.get('key') == 'multi_decompte_upload' else single
     with patch('streamlit.file_uploader', side_effect=uploader):
         app = AppTest.from_file(str(ROOT / 'app.py')).run(timeout=20)
-        app.sidebar.radio[0].set_value(page).run(timeout=20)
+        if page in OLD_PAGES:
+            app.sidebar.radio[0].set_value(OLDER).run(timeout=20)
+            app.sidebar.radio[1].set_value(page).run(timeout=20)
+        else:
+            app.sidebar.radio[0].set_value(page).run(timeout=20)
     return app
 
 

@@ -1,10 +1,11 @@
 [theme]
 base = "light"
-primaryColor = "#176B8A"
+primaryColor = "#1D4ED8"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F0F5F9"
-textColor = "#172B4D"
-font = "sans serif"
+secondaryBackgroundColor = "#F5F8FC"
+textColor = "#0F172A"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+baseRadius = "0.75rem"
 
 [server]
 maxUploadSize = 10

@@ -8,6 +8,7 @@ import streamlit as st
 
 from scripts import benchmark
 from scripts.portfolio import LABEL, TARGET_DAYS
+from ui.style import page_header
 
 PORTFOLIO_PAGE = '📊 Portfolio & Risk'
 BAND_COLOURS = {'Low': 'background-color: #d9f2e3', 'Medium': 'background-color: #fff1c7',
@@ -19,7 +20,7 @@ HOW = f"""Each contractor gets **0–25 points** on four things, so the score is
 |---|---|---|
 | Statement errors | Share of its statements with at least one error needing review | 50% of statements → 25 |
 | Missing statements | Statement numbers that were never sent | 12.5 per missing number |
-| Prices above market | Share of its prices more than {benchmark.ABOVE_MARKET_PCT:.0f}% above the median of all projects | 25% of prices → 25 |
+| Prices above the median | Share of its prices more than {benchmark.ABOVE_MARKET_PCT:.0f}% above the median of all projects | 25% of prices → 25 |
 | Slow approvals | Median days from submission to decision, above the {TARGET_DAYS:.0f}-day target | 5 per extra day |
 
 Bands: **0–33 Low**, **34–66 Medium**, **67–100 High**. Python computes everything; no AI is used on this page.
@@ -32,7 +33,7 @@ def _money(value):
 
 def _risk_frame(rows):
     return pd.DataFrame([{'Contractor': r.contractor, 'Score': f'{r.score:.0f} / 100', 'Band': r.band,
-                          'Why': ' · '.join(r.reasons)} for r in rows])
+                          'Main reason': r.reasons[0], 'Also': r.reasons[1]} for r in rows])
 
 
 def _price_frame(rows, projects):
@@ -56,9 +57,8 @@ def _flag_styles(frame, rows, projects):
 
 
 def portfolio_section():
-    st.header(PORTFOLIO_PAGE)
-    st.write('What the AI Controller shows a client with **many projects**: which prices stand out, and which '
-             'contractor to check first. Synthetic data.')
+    page_header(PORTFOLIO_PAGE, 'What the AI Controller shows a client with many projects: which prices stand out, '
+                'and which contractor to check first.')
     try:
         risks, prices = benchmark.benchmark_view()
     except (ValueError, OSError, KeyError, csv.Error):
@@ -72,8 +72,7 @@ def portfolio_section():
                  hide_index=True, width='stretch',
                  column_config={'Contractor': st.column_config.TextColumn(width='medium'),
                                 'Score': st.column_config.TextColumn(width='small'),
-                                'Band': st.column_config.TextColumn(width='small'),
-                                'Why': st.column_config.TextColumn(width='large')})
+                                'Band': st.column_config.TextColumn(width='small')})
 
     st.subheader('Price check')
     st.caption(f'Unit price HT (DH) paid on each project, and its % vs the median. '

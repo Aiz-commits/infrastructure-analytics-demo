@@ -4,6 +4,10 @@ A Streamlit demonstration of construction monitoring and financial checks.
 **All bundled statements, quantities, contract values and reports are synthetic.**
 This public demo is for synthetic uploads only; it is not a production financial approval system.
 
+**Site tour:** the app opens on **🏠 Home** — click **▶ Try it now** to run the AI Controller on a synthetic
+décompte with site photos. The menu has 🤖 AI Controller, 📊 Portfolio & Risk, and 🗂️ Saved reports (the first,
+older version of the demo).
+
 ## Run locally
 
 Supports Python **3.12–3.14**, including the existing Streamlit deployment’s Python 3.14 runtime. No app recreation or Python-setting change is required.
@@ -168,7 +172,7 @@ no AI, no database (it reads the fixed-seed synthetic portfolio and `contract/PO
 - **Price check:** the unit price of each price-list item on 4 synthetic projects, the median, and each price's
   % vs the median. More than +10 % is highlighted. Three planted outliers (manholes +22 %, asphalt +15 %, kerbs +12 %).
 - **Contractor risk (0–100):** four factors of 0–25 points — statement errors, missing statements, prices above
-  market, slow approvals. Bands Low / Medium / High, with the top two reasons in plain words. A score says where to
+  the median, slow approvals. Bands Low / Medium / High, with the top two reasons in plain words. A score says where to
   look first, not that anything is wrong. The formula is on the page.
 - **Regenerate the prices:** `python -m scripts.benchmark --prices contract/PORTFOLIO_PRICES.csv`.
 

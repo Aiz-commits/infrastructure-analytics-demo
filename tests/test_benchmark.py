@@ -92,7 +92,7 @@ def test_points_capped_and_score_in_range():
 def test_gamma_points():
     gamma = scores()['Gamma Infra (fictional)']
     assert gamma.points == {'Statement errors': Decimal('25.00'), 'Missing statements': Decimal('0.00'),
-                            'Prices above market': Decimal('25.00'), 'Slow approvals': Decimal('25.00')}
+                            'Prices above the median': Decimal('25.00'), 'Slow approvals': Decimal('25.00')}
     assert gamma.score == Decimal('75.00')
 
 
@@ -115,15 +115,45 @@ def test_no_decided_statements_slow_is_zero():
 
 def test_tie_order_follows_factors():
     gamma = scores()['Gamma Infra (fictional)']
-    assert 'statements had errors' in gamma.reasons[0]
-    assert gamma.reasons[1] == '2 of 8 prices are more than 10% above the median'
+    assert gamma.reasons[0] == '4 of 6 statements need review'
+    assert gamma.reasons[1] == '2 of 8 prices over 10% above median'
 
 
 def test_zero_second_factor_reads_no_other_issue():
-    assert scores()['Alpha Works (fictional)'].reasons == ('4 of 19 statements had errors needing review',
-                                                           'No other issue found')
+    assert scores()['Alpha Works (fictional)'].reasons == ('4 of 19 statements need review', 'No other issue found')
 
 
 def test_deterministic():
     assert benchmark.risk_scores() == benchmark.risk_scores()
     assert benchmark.benchmark_view() == benchmark.benchmark_view()
+
+
+# --- Final polish: Phase 6 deferred fixes ---
+
+def test_band_uses_shown_score():
+    assert benchmark._band(Decimal('33.4')) == 'Low'
+    assert benchmark._band(Decimal('33.6')) == 'Medium'
+    assert benchmark._band(Decimal('66.5')) == 'High'
+
+
+def test_flag_uses_shown_pct():
+    row = one_code(['100', '100', '100', '110.04'])
+    assert row.flagged == frozenset()
+
+
+def test_bom_file_loads(tmp_path):
+    path = tmp_path / 'prices.csv'
+    path.write_text('Project,Code,Unit price HT\nDEMO ROAD R1,DEMO-VR-01,85.00\n', encoding='utf-8-sig')
+    assert benchmark.load_prices(path) == {('DEMO ROAD R1', 'DEMO-VR-01'): Decimal('85.00')}
+
+
+def test_zero_statement_contractor():
+    projects, statements, findings = portfolio.generate()
+    projects = projects + [{**projects[0], 'project': 'DEMO EMPTY E5', 'contractor': 'Delta New (fictional)'}]
+    rows = scores((projects, statements, findings))
+    assert rows['Delta New (fictional)'].score == Decimal('0.00')
+    assert rows['Delta New (fictional)'].band == 'Low'
+
+
+def test_factor_label_says_median():
+    assert 'Prices above the median' in benchmark.FACTORS
