@@ -6,11 +6,10 @@ Expected time: about 2–3 hours, most of it in Power BI. Do the parts in order.
 
 ## Part A: Merge and deploy the new code (10 min)
 
-1. Open the pull request from branch `claude/jolly-brahmagupta-gwgvm7` into `main`. You can ask Claude to open it, or open it on GitHub yourself: **Pull requests → New → compare: claude/jolly-brahmagupta-gwgvm7**.
-2. Wait for the **Demo checks** to turn green (Python 3.12 and 3.14).
-3. Merge with **Squash and merge**. Streamlit Cloud redeploys the live app from `main` by itself.
-4. Open the live app → 🤖 AI Controller. Check that the "📚 Public history" section shows your old runs.
-5. Click **▶ Try example: DEMO_DP_N5**, then **✅ Approve**. You should see "Added to the public history". This first run also upgrades the Neon database, adding the new column and views.
+1. Make sure the code you want is on `main` (Streamlit Cloud redeploys the live app from `main` by itself).
+2. Check that the GitHub **Demo checks** are green (Python 3.12 and 3.14).
+3. Open the live app → 🤖 AI Controller. Check that the "📚 Public history" section shows your old runs.
+4. Click **More examples → ▶ Excel D5**, then **✅ Approve memo & email**. You should see "Added to the public history". This first run also upgrades the Neon database, adding the new column and views.
 
 ## Part B: Load the synthetic portfolio into Neon (10 min)
 

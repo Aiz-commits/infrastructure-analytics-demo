@@ -133,6 +133,6 @@ The report depends only on the **view contract** below: view names and columns, 
 | `v_portfolio_statements` | statement_id, project, contractor, statement_number, works, previous, cumulative, retention, net, vat, ttc, cumulative_ttc_billed, contract_ttc, submitted_at, opened_at, decided_at, decision, days_to_decision, review_count, warning_count |
 | `v_portfolio_findings` | statement_id, project, contractor, statement_number, decision, check_id, check_group, severity, title, stated, expected, difference, evidence |
 
-`check_group` is one of: `arithmetic`, `continuity`, `sequence`, `missing value`, `uncertain label`. Tests in `tests/test_history.py` and `tests/test_portfolio.py` pin this contract, so a change here must update both the tests and this table.
+`check_group` is one of: `arithmetic`, `continuity`, `sequence`, `missing value`, `uncertain label`, `price list`, `site photos`. Tests in `tests/test_history.py` and `tests/test_portfolio.py` pin this contract, so a change here must update both the tests and this table.
 
 **Privacy rule for Excelium:** if Excelium holds real data, its report uses its **own** database and a private workspace. It never connects to this demo's Neon, and is never published to the web or shown on LinkedIn.

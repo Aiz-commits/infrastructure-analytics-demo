@@ -35,7 +35,7 @@ SLIDES = (
                       'Built and working in 6 phases, live as a public demo'], None,
      [('1 Read', 'Excel, PDF or phone photo — the AI reads, you confirm'),
       ('2 Check', 'Every rule in Python: VAT, retention, continuity, price list, site photos'),
-      ('3 Decide', 'Clear memo and email; a human approves, on the web or by phone')]),
+      ('3 Decide', 'Clear memo and email; a human approves — on the web, or by phone in the email demo')]),
     ('Live demo', ['Every check, its status, the difference in DH and the exact cell'], 'controller_result.png', []),
     ('How it stays safe', ['Python computes every amount — the AI never does',
                            'AI text is checked against the Python numbers before it is shown',

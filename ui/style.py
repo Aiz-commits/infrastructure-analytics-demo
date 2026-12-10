@@ -8,6 +8,12 @@ footer {visibility: hidden;}
 h1, h2, h3 {letter-spacing: -0.015em;}
 .stButton > button, .stDownloadButton > button {border-radius: 10px; font-weight: 600; padding: 0.55rem 1.1rem;}
 [data-testid="stExpander"] details {border-radius: 12px; border-color: #E2E8F0;}
+[data-testid="stSidebar"] {border-right: 1px solid #E2E8F0;}
+[data-testid="stMain"] h2, [data-testid="stMain"] h3 {color: #0F172A; font-weight: 700; margin-top: 1.4rem;}
+[data-testid="stDataFrame"] {border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden;}
+[data-testid="stMetric"] {background: #F5F8FC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 14px 16px;}
+[data-testid="stAlert"] {border-radius: 12px;}
+[data-testid="stFileUploaderDropzone"] {border-radius: 12px;}
 .aic-pill {display: inline-block; margin-top: 0.4rem; background: #EFF6FF; color: #1D4ED8; border: 1px solid #DBEAFE;
   border-radius: 999px; padding: 3px 12px; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em;}
 .aic-eyebrow {color: #1D4ED8; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
