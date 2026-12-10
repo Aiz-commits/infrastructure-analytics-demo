@@ -138,9 +138,9 @@ def _band(score):
     return next(label for limit, label in BANDS if score <= limit)
 
 
-def _reason(factor, points, facts):
+def _reason(factor, points, facts, first=True):
     if points == 0:
-        return f'No issue found on {factor.lower()}'
+        return 'No issue found' if first else 'No other issue found'
     if factor == 'Statement errors':
         return f'{facts["errors"]} of {facts["statements"]} statements had errors needing review'
     if factor == 'Missing statements':
@@ -185,7 +185,7 @@ def risk_scores(generated=None, table=None):
         top = sorted(FACTORS, key=lambda f: -points[f])[:2]  # Stable sort: ties keep the FACTORS order.
         score = sum(points.values())
         rows.append(RiskRow(contractor, score, _band(score), points,
-                            tuple(_reason(f, points[f], facts) for f in top)))
+                            tuple(_reason(f, points[f], facts, i == 0) for i, f in enumerate(top))))
     return sorted(rows, key=lambda r: (-r.score, r.contractor))
 
 

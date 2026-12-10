@@ -119,6 +119,11 @@ def test_tie_order_follows_factors():
     assert gamma.reasons[1] == '2 of 8 prices are more than 10% above the median'
 
 
+def test_zero_second_factor_reads_no_other_issue():
+    assert scores()['Alpha Works (fictional)'].reasons == ('4 of 19 statements had errors needing review',
+                                                           'No other issue found')
+
+
 def test_deterministic():
     assert benchmark.risk_scores() == benchmark.risk_scores()
     assert benchmark.benchmark_view() == benchmark.benchmark_view()

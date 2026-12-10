@@ -67,7 +67,11 @@ def portfolio_section():
     st.subheader('Contractor risk')
     risk = _risk_frame(risks)
     st.dataframe(risk.style.map(lambda band: BAND_COLOURS.get(band, ''), subset=['Band']),
-                 hide_index=True, width='stretch')
+                 hide_index=True, width='stretch',
+                 column_config={'Contractor': st.column_config.TextColumn(width='medium'),
+                                'Score': st.column_config.TextColumn(width='small'),
+                                'Band': st.column_config.TextColumn(width='small'),
+                                'Why': st.column_config.TextColumn(width='large')})
 
     st.subheader('Price check')
     st.caption(f'Unit price HT (DH) paid on each project, and its % vs the median. '
