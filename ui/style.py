@@ -22,6 +22,7 @@ h1, h2, h3 {letter-spacing: -0.015em;}
 .aic-card .icon {font-size: 1.4rem; line-height: 1; margin-bottom: 0.55rem;}
 .aic-card .title {font-weight: 700; color: #0F172A; font-size: 1.02rem; margin-bottom: 0.25rem;}
 .aic-card .body {color: #475569; font-size: 0.92rem; line-height: 1.45;}
+.aic-where {color: #94A3B8; font-size: 0.78rem; margin-top: 0.45rem; font-weight: 600;}
 .aic-stat {background: #F5F8FC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 16px 18px; height: 100%;
   margin-bottom: 0.8rem;}
 .aic-stat .value {font-size: 1.9rem; font-weight: 750; color: #1D4ED8; line-height: 1.1;}

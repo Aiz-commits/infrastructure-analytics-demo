@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from scripts import benchmark
-from scripts.portfolio import LABEL, TARGET_DAYS
+from scripts.portfolio import LABEL, PROJECTS, TARGET_DAYS
 from ui.style import page_header
 
 PORTFOLIO_PAGE = '📊 Portfolio & Risk'
@@ -27,6 +27,14 @@ Bands: **0–33 Low**, **34–66 Medium**, **67–100 High**. Python computes ev
 Demo assumption: in this simulation, slow approvals follow the quality of the contractor's files."""
 
 
+UNITS = {'ml': 'm (linear)', 'U': 'unit', 'm2': 'm²', 'm3': 'm³'}
+CONTRACTOR = {p.project: p.contractor.split()[0] for p in PROJECTS}  # 'Gamma Infra (fictional)' -> 'Gamma'
+
+
+def _header(project):
+    return f'{project} · {CONTRACTOR[project]}' if project in CONTRACTOR else project
+
+
 def _money(value):
     return f'{value:,.2f}'
 
@@ -39,10 +47,10 @@ def _risk_frame(rows):
 def _price_frame(rows, projects):
     records = []
     for row in rows:
-        record = {'Item': f'{row.designation} ({row.code})', 'Unit': row.unit}
+        record = {'Item': f'{row.designation} ({row.code})', 'Unit': UNITS.get(row.unit, row.unit)}
         for project in projects:
             price, pct = row.prices[project], row.pct_vs_median[project]
-            record[project] = '—' if price is None else f'{_money(price)} ({pct:+.1f}%)'
+            record[_header(project)] = '—' if price is None else f'{_money(price)} ({pct:+.1f}%)'
         record['Median'] = _money(row.median)
         records.append(record)
     return pd.DataFrame(records)
@@ -52,7 +60,7 @@ def _flag_styles(frame, rows, projects):
     styles = pd.DataFrame('', index=frame.index, columns=frame.columns)
     for index, row in enumerate(rows):
         for project in row.flagged & set(projects):
-            styles.loc[index, project] = FLAG_STYLE
+            styles.loc[index, _header(project)] = FLAG_STYLE
     return styles
 
 
@@ -75,7 +83,7 @@ def portfolio_section():
                                 'Band': st.column_config.TextColumn(width='small')})
 
     st.subheader('Price check')
-    st.caption(f'Unit price HT (DH) paid on each project, and its % vs the median. '
+    st.caption(f'Unit price HT (DH) paid on each project (column = project · contractor), and its % vs the median. '
                f'Red = more than {benchmark.ABOVE_MARKET_PCT:.0f}% above the median.')
     table = _price_frame(prices, projects)
     st.dataframe(table.style.apply(lambda frame: _flag_styles(frame, prices, projects), axis=None),

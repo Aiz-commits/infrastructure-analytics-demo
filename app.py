@@ -40,13 +40,12 @@ except (ValueError, KeyError, OSError) as error:
     st.error(f'Invalid project configuration: {error}')
     st.stop()
 
-with st.sidebar.expander('Financial assumptions'):
+with st.sidebar.expander('Demo settings (VAT, retention)'):
     st.write(policy.name)
     st.write(f'Retention: {policy.retention_rate:.0%}; VAT: {policy.vat_rate:.0%}; '
              f'VAT base: {policy.vat_base.replace("_", " ")}; tolerance: {policy.tolerance} DH; '
              f'rounding: half up to two decimal places. Rule version: {policy.version}.')
-    st.caption('These assumptions are not evidence of contractual entitlement or tax compliance. '
-               'Negative corrections are unsupported. Blank opening balance is zero only for an identified first statement.')
+    st.caption('Demo settings only — not legal or tax advice.')
 
 
 @st.cache_data(show_spinner=False)
