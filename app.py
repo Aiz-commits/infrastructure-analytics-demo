@@ -24,7 +24,7 @@ from ui.home_section import home_section
 from ui.nav import CONTROLLER_PAGE, HOME, load_example, navigation, set_source
 from ui.style import apply_style, page_header
 from ui.saved_pages import saved_reports_page
-from ui.controller_tables import ICONS, findings_frame, full_height, values_frame, values_table
+from ui.controller_tables import findings_frame, full_height, values_frame, values_table
 
 st.set_page_config(page_title='AI Controller · public-works payment checks', page_icon='🏗️', layout='wide')
 apply_style()
@@ -41,7 +41,7 @@ with st.sidebar.expander('Demo settings (VAT, retention)'):
     st.write(f'Retention: {policy.retention_rate:.0%}; VAT: {policy.vat_rate:.0%}; '
              f'VAT base: {policy.vat_base.replace("_", " ")}; tolerance: {policy.tolerance} DH; '
              f'rounding: half up to two decimal places. Rule version: {policy.version}.')
-    st.caption('Demo settings only — not legal or tax advice.')
+    st.caption('Demo settings only — not legal or tax advice. Negative corrections are not supported.')
 
 
 PRIVACY_TEXT = ('This file contains no confidential data. It will be sent to Google Gemini (free tier), '

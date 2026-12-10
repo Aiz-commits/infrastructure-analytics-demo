@@ -29,7 +29,7 @@ FILE_TYPES = ('Excel', 'Excel, new layout', 'PDF', 'photo')
 def home_stats():
     """-> [(value, label)]. Counted from the code, so they stay true."""
     return [(str(len(CHECK_ORDER) - len(OPTIONAL_CHECKS) + len(SITE_TITLES)), 'automatic checks'),
-            (str(len(FILE_TYPES)), 'file types read (Excel, new layout, PDF, photo)'),
+            (str(len(FILE_TYPES)), 'document formats read (Excel, new layout, PDF, photo)'),
             ('0', 'amounts computed by AI'),
             ('1', 'human approval per decision')]
 

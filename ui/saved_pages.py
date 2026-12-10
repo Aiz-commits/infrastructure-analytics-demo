@@ -61,7 +61,9 @@ def _show(frame, **kwargs):
     """English column names, '—' for blanks, thousands separators on every number column."""
     frame = frame.rename(columns=COLUMNS)
     numbers = {c: st.column_config.NumberColumn(format='localized')
-               for c in frame.columns if pd.api.types.is_numeric_dtype(frame[c])}
+               for c in frame.columns
+               if pd.api.types.is_numeric_dtype(frame[c]) and not pd.api.types.is_bool_dtype(frame[c])}
+    frame = frame.astype({c: str for c in frame.columns if pd.api.types.is_datetime64_any_dtype(frame[c])})
     st.dataframe(frame.fillna({c: '—' for c in frame.columns if c not in numbers}), hide_index=True,
                  width='stretch', column_config=numbers, **kwargs)
 

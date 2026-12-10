@@ -20,7 +20,7 @@ def click(app, key):
 def test_home_stats_are_true():
     stats = dict((label, value) for value, label in home_stats())
     assert stats['automatic checks'] == str(len(CHECK_ORDER) - len(OPTIONAL_CHECKS) + len(SITE_TITLES))
-    assert stats['file types read (Excel, new layout, PDF, photo)'] == '4'
+    assert stats['document formats read (Excel, new layout, PDF, photo)'] == '4'
     assert stats['amounts computed by AI'] == '0'
 
 
