@@ -1,16 +1,64 @@
 # AI Controller — public-works payment checks (demo)
 
-Reads a Moroccan public-works payment statement (**décompte**), runs every check in Python, drafts the audit memo
-and the contractor email, and waits for a human decision. Live demo:
-<https://infrastructure-analytics-demo-4mfqpmmrpqmf9hamcevdrf.streamlit.app/> · Business plan and pitch deck:
-[`docs/pitch/`](docs/pitch/).
+**Live demo:** <https://infrastructure-analytics-demo-4mfqpmmrpqmf9hamcevdrf.streamlit.app/> · Business plan and pitch
+deck: [`docs/pitch/`](docs/pitch/)
 
-**All bundled statements, quantities, contract values and reports are synthetic.**
-This public demo is for synthetic uploads only; it is not a production financial approval system.
+> **All data here is synthetic.** Every company, project, statement, photo and amount was generated for this demo.
+> It is a student portfolio project, not a production financial approval system.
 
-**Site tour:** the app opens on **🏠 Home** — click **▶ Try it now** to run the AI Controller on a synthetic
-décompte with site photos. The menu has 🤖 AI Controller, 📊 Portfolio & Risk, and 🗂️ Saved reports (the first,
-older version of the demo).
+## The problem
+
+On a public-works contract, the contractor sends a monthly payment statement (*décompte*): works done, previous
+total, 10 % retention, 20 % VAT, amount to pay. A controller checks it by hand, often in Excel, under time pressure.
+Small errors slip through — a VAT line 1,000 DH too high, a previous total that does not match last month, a unit
+price above the contract, manholes billed that are not built yet. Each one is real money.
+
+## What it does
+
+The AI Controller reads the statement, runs every rule in Python, says exactly what needs review (with the cell or
+line), drafts the audit memo and the contractor email, and **waits for a human to approve or reject**.
+
+```mermaid
+flowchart LR
+    A["Décompte<br/>Excel · PDF · phone photo"] --> B["READ<br/>AI locates the values<br/>human confirms"]
+    B --> C["CHECK<br/>13 rules in Python<br/>VAT · retention · continuity<br/>price list · site photos"]
+    C --> D["EXPLAIN<br/>AI drafts memo + email<br/>every number re-checked"]
+    D --> E["DECIDE<br/>human approves or rejects<br/>web or phone"]
+    C -. no AI .-> F["Portfolio & Risk<br/>prices vs median<br/>contractor score 0–100"]
+```
+
+**The AI never computes money.** It only (1) finds where the values are and (2) writes the text. Python does every
+calculation with `Decimal`, and a guard rejects any AI text whose numbers are not in the findings.
+
+## Tested on planted problems
+
+The synthetic portfolio (4 projects, 31 statements) has errors planted on purpose. The same checks the app uses
+catch them; the numbers below are counted by `scripts.benchmark.planted_results()` and shown on the Home page.
+
+| Test | Result |
+|---|---|
+| Planted statement errors (VAT, retention, continuity, cumulative, TTC, a missing statement) | **10 / 10 caught** |
+| Planted overpriced items (+22 %, +15 %, +12 % vs the median) | **3 / 3 flagged**, no other price flagged |
+| Clean statements wrongly flagged | **0 of 22** (plus 1 expected knock-on flag on the statement right after a planted error) |
+| One-click example D5 | 4 planted problems in the statement + 2 in the site photos, all shown |
+
+These are synthetic tests of the rules, not a measure of accuracy on real statements.
+
+## Screenshots
+
+| Home | The answer first | Every check, with its cell |
+|---|---|---|
+| ![Home page](screenshots/app_home.png) | ![Problems found summary](screenshots/app_summary.png) | ![Checks table](screenshots/app_checks.png) |
+
+| Portfolio: price check | On a phone: summary | On a phone: checks |
+|---|---|---|
+| ![Price check across projects](screenshots/app_portfolio.png) | ![Phone summary](screenshots/app_phone_summary.png) | ![Phone check cards](screenshots/app_phone_checks.png) |
+
+## Try it
+
+Open the live demo and click **▶ Try it now**: it loads a synthetic statement with site photos and shows the
+problems found in a few seconds. **More examples** has the same statement as a new Excel layout, a PDF and a phone
+photo.
 
 ## Run locally
 
@@ -25,13 +73,32 @@ python -m pip install --only-binary=:all: -r requirements.lock
 streamlit run app.py
 ```
 
+No key is needed: without one the app runs in **template mode** (examples use saved AI answers, the memo uses a
+template, every check still runs). Optional keys go in `.streamlit/secrets.toml` (git-ignored): `GEMINI_API_KEY`
+for live AI, `DATABASE_URL` for the public history. Run the tests with `python -m pytest`.
+
+## Limits (read this before trusting it)
+
+- **Synthetic only.** The rules (20 % VAT on net, 10 % retention, the price list) are demo settings, not legal or tax
+  advice, and the examples were generated for the demo.
+- **AI is for the built-in examples only.** In the public demo, a file you upload is read by Python only (standard
+  Excel layout) and never sent to an AI service; PDF and photo reading runs on the bundled examples. The live AI uses
+  Google Gemini's free tier.
+- **AI readings can be wrong.** Values read by AI must be confirmed by a human before any check runs; site-photo
+  readings are a hint ("check this zone"), never proof, and never go into the contractor email.
+- **No accounts or audit-grade storage.** No login, no access control, no certified archive. A real deployment needs
+  its own security, retention and legal review.
+- **Free hosting.** The app may sleep; the first visit can take a minute to wake it.
+
+---
+
+## Details
+
 `requirements.txt` pins the direct runtime dependencies. `requirements.lock` pins
-the resolved Linux runtime dependencies, tested on Python 3.12 and 3.14. Other platforms may add platform-specific dependencies. The only optional key is
-`GEMINI_API_KEY` for the AI Controller (see below); without it the app runs in template mode.
-The repository contains regenerated reports so rebuilding is only necessary after
+the resolved Linux runtime dependencies, tested on Python 3.12 and 3.14. Other platforms may add platform-specific dependencies. The repository contains regenerated reports so rebuilding is only necessary after
 changing source statements, technical input, calculation code or project configuration.
 
-## Pages and data separation
+### Pages and data separation
 
 The menu has four entries:
 
@@ -74,8 +141,8 @@ and drafts the audit memo and contractor email for human approval.
   otherwise it retries once, then falls back to template text.
 - **Human in control:** nothing is emailed. Approve gives a memo `.md` and email `.eml`
   to download, and adds a row to the session audit trail.
-- **Privacy:** bundled examples use AI. Your own upload is sent to Google Gemini
-  (free tier) only after you tick the consent box. Use synthetic files only.
+- **Privacy:** only the bundled synthetic examples use AI (Google Gemini). In the public demo a visitor's upload
+  is Excel only, read by Python, and never sent to an AI service; use synthetic files only.
 - **PDFs and photos (Phase 2):** the controller now reads PDFs and phone photos too,
   and tells you which numbers it read itself and which ones a human must confirm.
   - *Digital PDF:* Python extracts the text and numbers every amount; Gemini only says
@@ -87,7 +154,7 @@ and drafts the audit memo and contractor email for human approval.
   - *Examples:* **More examples → ▶ PDF** and **▶ Phone photo** call Gemini live. With
     no key, after the session limit, or if the call fails, they use a saved example answer
     (badge: "Saved AI answer for this example (AI offline right now)") that goes through the same Python checks.
-    Your own PDF or photo needs the consent box and a key.
+    PDF and photo reading is not offered for your own files in the public demo.
 - **Limits:** `.xlsx` up to 2 MB, first sheet, max 2,000 non-empty cells sent to AI;
   PDF up to 2 MB and 3 pages; JPEG/PNG up to 5 MB. 10 AI calls per browser session,
   results cached per file and language.
@@ -166,8 +233,8 @@ to an Excel décompte with a line table. Two checks:
   (banner "SYNTHETIC SITE VIEW — DEMO") and saved readings (no AI call). Two planted problems: manholes billed 27,
   drawing shows 20 → "check this zone"; concrete kerbs billed with no photo.
 - **Your own photos:** name each file `<CODE>_<anything>.jpg` or `.png` (e.g. `DEMO-EP-02_north.jpg`); at most 12
-  photos, 5 MB each. They are read by Gemini only with the privacy box ticked, and photo reads always leave one AI
-  call for the memo. Photos stay in the session's memory.
+  photos, 5 MB each. In the public demo they are never sent to the AI: the table shows them as "no reading" and
+  only the missing-photo check runs. Photos stay in the session's memory.
 - **A hint, not proof:** site findings are warnings, carry no DH amount, appear in the checks and the memo
   ("à vérifier sur site"), and **never in the contractor email** (a Python guard drops any AI email that mentions
   photos). Public history groups them as "site photos". Streamlit only: not in the email agent or phone page.

@@ -197,6 +197,47 @@ def benchmark_view():
     return risk_scores(portfolio.generate(), table), table
 
 
+@dataclass(frozen=True)
+class PlantedResults:
+    """How the real checks did on the synthetic portfolio, whose problems were planted on purpose."""
+    statements: int        # statements received
+    planted: int           # planted statement problems (a missing statement counts once)
+    caught: int            # planted problems that got a REVIEW finding
+    clean: int             # statements with no planted problem
+    knock_on: int          # clean statements flagged only because the one before had a planted error
+    false_alarms: int      # other clean statements flagged
+    prices_planted: int
+    prices_caught: int
+    prices_false: int      # price cells flagged that were not planted
+
+
+def planted_results(generated=None, table=None):
+    """Counted from the generated data and the real checks, so the numbers on the Home page stay true."""
+    _, statements, findings = generated or portfolio.generate()
+    by_key = {(s['project'], s['statement_number']): s for s in statements}
+    reviews = defaultdict(set)
+    for f in findings:
+        if f['severity'] == 'REVIEW':
+            reviews[f['statement_id']].add(f['check_id'])
+    caught = 0
+    for (project, number), kind in portfolio.PLANTED.items():
+        if kind == 'missing statement':  # Caught when the next statement shows the gap in the numbering.
+            after = by_key.get((project, number + 1))
+            caught += bool(after and 'sequence' in reviews[after['statement_id']])
+        else:
+            caught += bool(reviews[by_key[(project, number)]['statement_id']])
+    clean = [s for s in statements if s['planted_problem'] is None]
+    flagged = [s for s in clean if reviews[s['statement_id']]]
+    knock_on = sum(1 for s in flagged if by_key.get((s['project'], s['statement_number'] - 1), {}).get('planted_problem')
+                   and reviews[s['statement_id']] <= {'continuity'})
+    table = table if table is not None else price_table(load_prices(), load_bpu(BPU_FILE))
+    flagged_cells = {(name, row.code) for row in table for name in row.flagged}
+    planted_cells = set(PLANTED_PRICES)
+    return PlantedResults(len(statements), len(portfolio.PLANTED), caught, len(clean), knock_on,
+                          len(flagged) - knock_on, len(planted_cells), len(planted_cells & flagged_cells),
+                          len(flagged_cells - planted_cells))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--prices', type=Path, required=True, help='write the synthetic price file here')

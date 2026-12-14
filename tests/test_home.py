@@ -4,7 +4,7 @@ from scripts.controller_checks import CHECK_ORDER, OPTIONAL_CHECKS
 from scripts.policy import ROOT
 from scripts.site_photos import TITLES as SITE_TITLES
 from tests.test_controller_app import all_text
-from ui.home_section import PHASES, home_stats
+from ui.home_section import PHASES, home_stats, tested_stats
 from ui.nav import CONTROLLER_PAGE, HOME
 from ui.portfolio_section import PORTFOLIO_PAGE
 
@@ -64,3 +64,15 @@ def test_phase_cards_in_reading_order_on_phone():
     text = all_text(start())
     positions = [text.index(f'{n} · {title}') for n, (title, _, _) in enumerate(PHASES, start=1)]
     assert positions == sorted(positions)
+
+
+def test_tested_stats_are_counted_from_the_checks():
+    stats = tested_stats()
+    assert stats[0][0] == '10 / 10' and '31 synthetic statements' in stats[0][1]
+    assert stats[1] == ('3 / 3', 'planted overpriced items flagged, and no other price')
+    assert stats[2][0] == '0' and '22 clean statements' in stats[2][1] and '1 extra flag' in stats[2][1]
+
+
+def test_home_shows_tested_section():
+    text = all_text(start())
+    assert 'Planted problems, caught' in text and '10 / 10' in text

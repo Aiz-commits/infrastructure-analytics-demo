@@ -10,6 +10,7 @@ from scripts.bpu import default_bpu, line_rows
 from scripts.controller_checks import EXAMPLES_DIR
 from scripts.site_photos import (billed_codes, check_site, example_photos, read_photo, saved_observation, site_rows,
                                  validate_photos)
+from ui.controller_tables import responsive_table
 from ui.document_section import AI_CALL_LIMIT, NotCached, ai_call_allowed
 
 EXAMPLE_DIGEST = hashlib.sha256((EXAMPLES_DIR / 'DEMO_DP_N5.xlsx').read_bytes()).hexdigest()
@@ -84,14 +85,14 @@ def site_section(statement, source, key, allow_ai, policy):
         else:
             observations[photo.name] = None
             reasons.add('offline' if photo.code in billed else None)
-    st.dataframe(pd.DataFrame(site_rows(statement, photos, observations, items)), hide_index=True, width='stretch',
-                 column_config={'Status': st.column_config.TextColumn(width='medium')})
+    responsive_table(pd.DataFrame(site_rows(statement, photos, observations, items)), 'site', ['Status', 'Code'], 'Status',
+                     column_config={'Status': st.column_config.TextColumn(width='medium')})
     st.caption(CAPTION + (' Saved example readings (no AI call).' if example else ''))
     if 'limit' in reasons:
         st.caption(f'AI limit reached for this session ({AI_CALL_LIMIT} calls); some photos were not read.')
     if 'offline' in reasons:
-        st.caption('AI is off (no key or privacy box not ticked): your photos were not read.')
+        st.caption('Your photos were not read: in this public demo, AI reads only the example photos.')
     findings = check_site(statement, photos, observations, items)
-    # The review key follows the readings too: photos read later (privacy box ticked) must not keep a stale memo.
+    # The review key follows the readings too, so a memo never stays stale when readings change.
     state = photo_set_digest(photos) + repr([(f.id, f.severity, f.evidence) for f in findings])
     return findings, hashlib.sha256(state.encode()).hexdigest()

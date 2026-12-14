@@ -1,6 +1,7 @@
 """Home page: what the AI Controller is, in seconds, and one click to try it. Every number shown is true."""
 import streamlit as st
 
+from scripts.benchmark import planted_results
 from scripts.controller_checks import CHECK_ORDER, EXAMPLES_DIR, OPTIONAL_CHECKS
 from scripts.site_photos import TITLES as SITE_TITLES
 from ui.nav import CONTROLLER_PAGE, go_to, load_example
@@ -34,6 +35,18 @@ def home_stats():
             ('1', 'human approval per decision')]
 
 
+@st.cache_data(show_spinner=False)
+def tested_stats():
+    """-> [(value, label)]: the real checks run on the synthetic portfolio, where problems were planted on purpose."""
+    r = planted_results()
+    knock_on = (f' ({r.knock_on} extra flag right after a planted error, as expected)' if r.knock_on == 1 else
+                f' ({r.knock_on} extra flags right after a planted error, as expected)' if r.knock_on else '')
+    return [(f'{r.caught} / {r.planted}', f'planted statement errors caught, in {r.statements} synthetic statements'),
+            (f'{r.prices_caught} / {r.prices_planted}', 'planted overpriced items flagged'
+             + ('' if r.prices_false else ', and no other price')),
+            (str(r.false_alarms), f'false alarms on the {r.clean} clean statements{knock_on}')]
+
+
 def _try_it():
     load_example(EXAMPLES_DIR / 'DEMO_DP_N5.xlsx', site=True)
     go_to(CONTROLLER_PAGE)
@@ -59,6 +72,10 @@ def home_section():
     st.caption('One click loads a synthetic example: 4 planted problems in the décompte + 2 in the site photos.')
 
     _grid([stat(value, label) for value, label in home_stats()], 4)
+
+    html('<div class="aic-eyebrow">Tested</div><div class="aic-h2">Planted problems, caught</div>'
+         '<div class="aic-sub">Synthetic statements with errors planted on purpose, run through the same checks.</div>')
+    _grid([stat(value, label) for value, label in tested_stats()], 3)
 
     html('<div class="aic-eyebrow">How it works</div><div class="aic-h2">Read · Check · Decide</div>')
     _grid([card(title, body, icon) for icon, title, body in STEPS], 3)

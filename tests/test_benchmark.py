@@ -157,3 +157,12 @@ def test_zero_statement_contractor():
 
 def test_factor_label_says_median():
     assert 'Prices above the median' in benchmark.FACTORS
+
+
+def test_planted_results_match_the_answer_key():
+    from scripts.benchmark import planted_results
+    r = planted_results()
+    assert (r.planted, r.caught) == (len(portfolio.PLANTED), len(portfolio.PLANTED))
+    assert (r.prices_planted, r.prices_caught, r.prices_false) == (3, 3, 0)
+    assert r.false_alarms == 0 and r.knock_on == 1
+    assert r.clean + r.planted - 1 == r.statements  # The missing statement was never received.
