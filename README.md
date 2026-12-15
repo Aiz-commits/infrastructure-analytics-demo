@@ -6,6 +6,17 @@ deck: [`docs/pitch/`](docs/pitch/)
 > **All data here is synthetic.** Every company, project, statement, photo and amount was generated for this demo.
 > It is a student portfolio project, not a production financial approval system.
 
+## Why I built this
+
+Paying a bill means trusting it. But a bill does not always match the work that was agreed or done: a number is
+mistyped, something is forgotten, nobody has time to check every line, and sometimes too much is billed. Often nobody
+notices until the money is paid. People face this in Morocco and everywhere else.
+
+I built this project over the past few months, during my internship at Excelium, a construction company working on
+pipes, water networks, sanitation and roads. My goal is a tool people can trust: it checks every number, shows where
+each problem is, and leaves the decision to a person. It is not there to accuse anyone. Clear checks protect the one
+who pays and the contractor who bills correctly.
+
 ## The problem
 
 On a public-works contract, the contractor sends a monthly payment statement (*décompte*): works done, previous
@@ -25,10 +36,37 @@ flowchart LR
     C --> D["EXPLAIN<br/>AI drafts memo + email<br/>every number re-checked"]
     D --> E["DECIDE<br/>human approves or rejects<br/>web or phone"]
     C -. no AI .-> F["Portfolio & Risk<br/>prices vs median<br/>contractor score 0–100"]
+    E --> G[("SQL memory<br/>Postgres")]
+    G --> H["Power BI<br/>dashboard for managers"]
 ```
 
 **The AI never computes money.** It only (1) finds where the values are and (2) writes the text. Python does every
 calculation with `Decimal`, and a guard rejects any AI text whose numbers are not in the findings.
+
+## The whole project
+
+| Part | What it does, in plain words | Built with |
+|---|---|---|
+| **Reading** | Reads a statement from Excel, PDF or a phone photo. A human confirms every value the AI located. | Python, Gemini |
+| **Checks** | Recalculates VAT, retention, totals and the link with last month's statement, and points to the exact cell. | Python (`Decimal`) |
+| **Price list** | Compares each line with the contract: a price 5 % too high, a quantity above the contract. | Python |
+| **Billed vs built** | Compares the bill with site photos: 27 manholes billed, about 20 visible → "check this zone". | Gemini + Python |
+| **Memo and email** | Drafts the audit memo and the contractor email, in French or English. A human approves or rejects. | Gemini + Python guard |
+| **SQL memory** | Saves each approve/reject decision on the demo examples in an online database, so the history survives a restart. | SQL, Postgres (Neon) |
+| **Power BI dashboard** | Shows managers what is billed vs the contract, where the problems are and how long decisions take. | Power BI, DAX, SQL views |
+| **Email to phone** | A statement arrives by email, is checked, and sends a phone alert; the reviewer approves with a PIN. Runs on a local PC. | n8n, FastAPI, Gemini |
+| **Portfolio & Risk** | Compares prices across projects and gives each contractor a 0–100 risk score. | Python |
+
+### For managers: the Power BI dashboard
+
+Four pages, fed by SQL views. The two below use the synthetic portfolio (4 projects, 31 statements).
+
+| Billed vs contract | Where the problems are |
+|---|---|
+| ![Power BI: contract value and billed amount by project](screenshots/readme_powerbi_overview.png) | ![Power BI: findings by contractor and amount](screenshots/readme_powerbi_findings.png) |
+
+Open it: [PDF](powerbi/infrastructure_dashboard.pdf) · [Power BI file](powerbi/infrastructure_dashboard.pbix) ·
+[how it is built](powerbi/README.md)
 
 ## Tested on planted problems
 
@@ -42,7 +80,8 @@ catch them; the numbers below are counted by `scripts.benchmark.planted_results(
 | Clean statements wrongly flagged | **0 of 22** (plus 1 expected knock-on flag on the statement right after a planted error) |
 | One-click example D5 | 4 planted problems in the statement + 2 in the site photos, all shown |
 
-These are synthetic tests of the rules, not a measure of accuracy on real statements.
+These are synthetic tests of the rules, not a measure of accuracy on real statements. The code itself has more than
+460 automated tests, run on GitHub at every change.
 
 ## Screenshots
 
