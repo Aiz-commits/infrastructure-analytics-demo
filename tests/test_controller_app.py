@@ -156,22 +156,39 @@ def test_photo_example_live():
         confirm_then_check(app)
 
 
-def test_own_pdf_needs_privacy_tick():
-    app = open_page(single=upload('x.pdf', PDF_BYTES))
+def test_own_pdf_is_never_sent_to_ai():
+    def fake_generate(*args, **kwargs):
+        raise AssertionError('a visitor file reached the AI')
+    with patch('scripts.llm._generate', side_effect=fake_generate):
+        app = open_page(single=upload('x.pdf', PDF_BYTES), secret='test-key')
     assert not app.exception
-    assert 'PDF and photo reading uses Gemini. Tick the privacy box above to allow it.' in all_text(app)
+    assert 'PDF and photo reading (AI) runs only on the built-in examples' in all_text(app)
 
 
-def test_own_photo_offline_message():
-    photo = upload('x.jpg', PHOTO_BYTES)
-
-    def uploader(*args, **kwargs):
-        return photo if kwargs.get('key') == 'ctrl_upload' else None
-    app = open_page(single=photo)
-    with patch('streamlit.file_uploader', side_effect=uploader):
-        app = app.checkbox(key='ctrl_privacy').check().run(timeout=30)
+def test_own_photo_is_never_sent_to_ai():
+    def fake_generate(*args, **kwargs):
+        raise AssertionError('a visitor file reached the AI')
+    with patch('scripts.llm._generate', side_effect=fake_generate):
+        app = open_page(single=upload('x.jpg', PHOTO_BYTES), secret='test-key')
     assert not app.exception
-    assert 'AI is offline (template mode). PDF and photo reading needs AI; upload an .xlsx instead.' in all_text(app)
+    assert 'runs only on the built-in examples' in all_text(app)
+
+
+def test_upload_notice_says_python_only():
+    app = open_page()
+    assert 'never sent to an AI service' in all_text(app)
+    assert not app.checkbox
+
+
+def test_own_odd_layout_is_never_sent_to_ai():
+    data = (ROOT / 'controller_examples' / 'DEMO_DP_N5_NEW_LAYOUT.xlsx').read_bytes()
+
+    def fake_generate(*args, **kwargs):
+        raise AssertionError('a visitor file reached the AI')
+    with patch('scripts.llm._generate', side_effect=fake_generate):
+        app = open_page(single=upload('mine.xlsx', data), secret='test-key')
+    assert not app.exception
+    assert 'AI reading is kept for the built-in examples' in all_text(app)
 
 
 def test_not_a_pdf_upload():
@@ -258,8 +275,8 @@ def test_broken_image_preview_falls_back():
     assert app.button(key='ctrl_confirm') is not None
 
 
-def test_memo_follows_new_site_readings_after_privacy_tick():
-    """Photos attached first with AI off, then the privacy box ticked: the memo must not stay stale (review I1)."""
+def test_own_site_photos_are_never_sent_to_ai():
+    """A visitor's own photos with a key configured: no AI call, a plain caption, and no site finding in the memo."""
     from io import BytesIO as _BytesIO
     from PIL import Image as _Image
     buffer = _BytesIO()
@@ -270,14 +287,35 @@ def test_memo_follows_new_site_readings_after_privacy_tick():
     def uploader(*args, **kwargs):
         return {'ctrl_upload': d5, 'ctrl_site_upload': photos}.get(kwargs.get('key'))
 
-    def fake_generate(contents, api_key, config, client_factory):
-        return '{"kind": "count", "value": 20, "note": "n"}' if isinstance(contents, list) else None
+    def fake_generate(*args, **kwargs):
+        raise AssertionError('a visitor photo reached the AI')
     with patch('streamlit.file_uploader', side_effect=uploader), patch('scripts.llm._generate', side_effect=fake_generate):
         app = AppTest.from_file(str(ROOT / 'app.py'))
         app.secrets['GEMINI_API_KEY'] = 'test-key'
         app.run(timeout=30)
         app.sidebar.radio[0].set_value(PAGE).run(timeout=30)
-        assert 'check this zone' not in memo_text(app)
-        app.checkbox(key='ctrl_privacy').check().run(timeout=30)
     assert not app.exception
-    assert 'DEMO-EP-02' in memo_text(app) and 'à vérifier sur site' in memo_text(app)
+    assert 'AI reads only the example photos' in all_text(app)
+    assert 'check this zone' not in memo_text(app)
+
+
+# ---- Launch polish: summary box first, tables that fit a phone ----------------------------------------------
+def test_summary_box_lists_the_problems_first():
+    app = click(open_page(), 'ctrl_example_site')
+    boxes = [m.value for m in app.markdown if str(m.value).startswith('<div class="aic-summary')]
+    assert len(boxes) == 1 and '6 problems found' in boxes[0]
+    assert 'VAT 20% of net HT — 1,000.00 DH' in boxes[0] and 'check this zone' in boxes[0]
+
+
+def test_phone_cards_escape_and_flag():
+    import pandas as pd
+    from ui.controller_tables import phone_cards
+    markup = phone_cards(pd.DataFrame([{'Status': 'check this zone', 'Code': '<b>x</b>', 'Photo': '<script>a</script>'},
+                                       {'Status': 'OK', 'Code': 'C', 'Photo': ''}]), ['Status', 'Code'], 'Status')
+    assert '<script>' not in markup and '&lt;script&gt;' in markup and '&lt;b&gt;x' in markup
+    assert markup.count('aic-row flag') == 1 and markup.count('class="aic-row"') == 1
+
+
+def test_summary_box_when_clean():
+    from ui.controller_tables import summary_lines
+    assert summary_lines([]) == []

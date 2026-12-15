@@ -3,7 +3,7 @@ import streamlit as st
 
 CSS = """
 <style>
-.block-container {max-width: 1120px; padding-top: 2.2rem; padding-bottom: 3rem;}
+.block-container {max-width: 1120px; padding-top: 2.2rem; padding-bottom: 5rem;}
 footer {visibility: hidden;}
 h1, h2, h3 {letter-spacing: -0.015em;}
 .stButton > button, .stDownloadButton > button {border-radius: 10px; font-weight: 600; padding: 0.55rem 1.1rem;}
@@ -39,8 +39,21 @@ h1, h2, h3 {letter-spacing: -0.015em;}
 .aic-footer a {color: #1D4ED8; text-decoration: none; margin-right: 1.1rem; font-weight: 600;}
 .aic-brand {font-weight: 750; font-size: 1.15rem; color: #0F172A; margin-bottom: 0.1rem;}
 .aic-brand-sub {color: #64748B; font-size: 0.82rem; margin-bottom: 0.9rem;}
+.aic-summary {background: #FFF7ED; border: 1px solid #FED7AA; border-radius: 12px; padding: 14px 16px; color: #7C2D12;
+  margin: 0.6rem 0 0.4rem; font-size: 0.95rem;}
+.aic-summary.ok {background: #F0FDF4; border-color: #BBF7D0; color: #14532D;}
+.aic-summary ul {margin: 0.5rem 0 0; padding-left: 1.1rem;}
+.aic-summary li {margin-bottom: 0.25rem; line-height: 1.4;}
+.aic-phone {display: none;}
+.aic-row {border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 0.88rem;
+  color: #334155; overflow-wrap: anywhere;}
+.aic-row.flag {border-left: 4px solid #F59E0B; background: #FFFBEB;}
+.aic-row-title {font-weight: 700; color: #0F172A; margin-bottom: 2px;}
+.aic-row span {color: #94A3B8; font-size: 0.78rem; margin-right: 4px;}
 @media (max-width: 640px) {
-  .block-container {padding-top: 3.6rem;}
+  .block-container {padding-top: 3.6rem; padding-bottom: 7rem;}  /* room to scroll the last row above the badge */
+  .aic-phone {display: block;}
+  [class*="st-key-aicwide_"] {display: none;}
   .aic-sub {font-size: 1rem;}
   .stButton > button {width: 100%;}
 }

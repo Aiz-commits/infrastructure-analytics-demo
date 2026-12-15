@@ -24,7 +24,7 @@ from ui.home_section import home_section
 from ui.nav import CONTROLLER_PAGE, HOME, load_example, navigation, set_source
 from ui.style import apply_style, page_header
 from ui.saved_pages import saved_reports_page
-from ui.controller_tables import findings_frame, full_height, values_frame, values_table
+from ui.controller_tables import findings_frame, full_height, responsive_table, summary_box, values_frame, values_table
 
 st.set_page_config(page_title='AI Controller · public-works payment checks', page_icon='🏗️', layout='wide')
 apply_style()
@@ -44,8 +44,8 @@ with st.sidebar.expander('Demo settings (VAT, retention)'):
     st.caption('Demo settings only — not legal or tax advice. Negative corrections are not supported.')
 
 
-PRIVACY_TEXT = ('This file contains no confidential data. It will be sent to Google Gemini (free tier), '
-                'which may use it to improve its products.')
+AI_NOTE = ('AI (Google Gemini) runs only on the built-in synthetic examples. A file you upload is read by Python '
+           'only: it is never sent to an AI service and never saved.')
 VISION_NOTICE = ('These numbers were typed by the AI from the picture. '
                  'Compare each one with the document before confirming.')
 
@@ -92,7 +92,8 @@ def read_workbook(source, key, allow_ai):
     except ValueError:
         pass
     if not allow_ai:
-        return None, 'Layout not supported by the fixed reader. Tick the privacy box above to allow AI reading.'
+        return None, ('Layout not supported by the fixed reader. In this public demo, AI reading is kept for the '
+                      'built-in examples: try ▶ New layout above, or upload a standard-layout décompte.')
     if not key:
         return None, 'Layout not supported by the fixed reader, and AI is offline (template mode). Use a standard-layout décompte.'
     cache_key = (source['digest'], 'read')
@@ -216,9 +217,9 @@ def controller_page():
                 ('PDF', 'DEMO_DP_N5.pdf', 'ctrl_example_pdf'), ('Phone photo', 'DEMO_DP_N5_PHOTO.jpg', 'ctrl_example_photo'))):
             if column.button(f'▶ {label}', key=button_key, width='stretch'):
                 set_source(name, (EXAMPLES_DIR / name).read_bytes(), True)
-    uploaded = st.file_uploader('Or upload your own synthetic décompte (.xlsx, .pdf, .jpg, .png)',
-                                type=['xlsx', 'pdf', 'jpg', 'jpeg', 'png'], key='ctrl_upload')
-    privacy = st.checkbox(PRIVACY_TEXT, key='ctrl_privacy')
+    uploaded = st.file_uploader('Or upload your own synthetic Excel décompte (.xlsx, standard layout)',
+                                type=['xlsx'], key='ctrl_upload')
+    st.caption(AI_NOTE)
     with st.expander('Options: memo language, previous décompte'):
         language = 'fr' if st.selectbox('Language', ['Français', 'English'], key='ctrl_lang') == 'Français' else 'en'
         previous_upload = st.file_uploader('Optional: the previous décompte, for continuity and sequence checks',
@@ -239,8 +240,9 @@ def controller_page():
         show()
         return
     steps['Receive'] = '✅'
-    allow_ai = bool(source['example'] or privacy)
-    st.caption(f"File: {source['name']}" + ('' if allow_ai else ' • AI disabled until you tick the privacy box'))
+    allow_ai = bool(source['example'])  # Public demo: no visitor file ever goes to the AI.
+    st.caption(f"File: {source['name']}" + ('' if allow_ai else ' • read by Python only (no AI)'))
+    summary = st.container()  # Filled once the checks have run: the answer sits above the detailed tables.
     try:
         statement, problem, read_method = read_values(source, key, allow_ai)
     except ValueError as error:
@@ -266,16 +268,18 @@ def controller_page():
     opened_at = st.session_state.setdefault('ctrl_opened', {}).setdefault(
         review_tag, datetime.now(timezone.utc))
     steps['Check'] = '⚠️' if review_count(findings) else '✅'
+    with summary:
+        summary_box(findings)
     st.subheader('Checks')
-    st.dataframe(findings_frame(findings), hide_index=True, width='stretch', height=full_height(len(findings)))
+    responsive_table(findings_frame(findings), 'checks', ['Status', 'Check'], 'Status', height=full_height(len(findings)))
     lines = line_rows(statement, policy)
     if lines:
         st.subheader('Lines vs price list (BPU)')
         table = pd.DataFrame(lines)
         if 'Status' in table:
             table = table[['Status'] + [c for c in table.columns if c != 'Status']]
-        st.dataframe(table, hide_index=True, width='stretch', height=full_height(len(table)),
-                     column_config={'Status': st.column_config.TextColumn(width='medium')})
+        responsive_table(table, 'bpu', ['Status', 'Code'], 'Status', height=full_height(len(table)),
+                         column_config={'Status': st.column_config.TextColumn(width='medium')})
     texts, cache_key = None, (source['digest'] + photos_key, language)
     if key and allow_ai:
         failed = st.session_state.setdefault('ctrl_ai_failed', set())

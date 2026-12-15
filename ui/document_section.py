@@ -9,7 +9,8 @@ from scripts.vision_reader import parse_vision_answer
 
 AI_CALL_LIMIT = 10
 SAVED_BADGE = 'Saved AI answer for this example (AI offline right now)'
-NO_TICK_DOC = 'PDF and photo reading uses Gemini. Tick the privacy box above to allow it.'
+NO_TICK_DOC = ('In this public demo, PDF and photo reading (AI) runs only on the built-in examples: try ▶ PDF or '
+               '▶ Phone photo above, or upload an .xlsx.')
 OFFLINE_DOC = 'AI is offline (template mode). PDF and photo reading needs AI; upload an .xlsx instead.'
 UNAVAILABLE = 'AI reading is unavailable right now (quota or network). Try again in a new session.'
 
