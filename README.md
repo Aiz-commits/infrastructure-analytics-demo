@@ -10,7 +10,8 @@ deck: [`docs/pitch/`](docs/pitch/)
 
 Paying a bill means trusting it. But a bill does not always match the work that was agreed or done: a number is
 mistyped, something is forgotten, nobody has time to check every line, and sometimes too much is billed. Often nobody
-notices until the money is paid. People face this in Morocco and everywhere else.
+notices until the money is paid. Anyone who funds or manages projects, public or private, needs to know that each bill
+matches the work actually done.
 
 I built this project over the past few months, during my internship at Excelium, a construction company working on
 pipes, water networks, sanitation and roads. My goal is a tool people can trust: it checks every number, shows where
