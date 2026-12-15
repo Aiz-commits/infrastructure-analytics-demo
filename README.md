@@ -6,6 +6,17 @@ deck: [`docs/pitch/`](docs/pitch/)
 > **All data here is synthetic.** Every company, project, statement, photo and amount was generated for this demo.
 > It is a student portfolio project, not a production financial approval system.
 
+## Why I built this
+
+Paying a bill means trusting it. But a bill does not always match the work that was agreed or done: a number is
+mistyped, something is forgotten, nobody has time to check every line, and sometimes too much is billed. Often nobody
+notices until the money is paid. People face this in Morocco and everywhere else.
+
+I built this project over the past few months, during my internship at Excelium, a construction company working on
+pipes, water networks, sanitation and roads. My goal is a tool people can trust: it checks every number, shows where
+each problem is, and leaves the decision to a person. It is not there to accuse anyone. Clear checks protect the one
+who pays and the contractor who bills correctly.
+
 ## The problem
 
 On a public-works contract, the contractor sends a monthly payment statement (*décompte*): works done, previous
