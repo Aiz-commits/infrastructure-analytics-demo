@@ -108,3 +108,16 @@ def test_document_examples_bpu_skipped(name):
     statement = read_file((ROOT / 'controller_examples' / name).read_bytes(), None).statement
     bpu = [f for f in run_checks(statement, None, load_policy()) if f.id.startswith('bpu_')]
     assert len(bpu) == 4 and {f.severity for f in bpu} == {'SKIPPED'}
+
+
+def test_statements_are_readable_by_a_person(tmp_path):
+    from generate_demo_decomptes import generate_demo_decomptes
+    standard, new_layout = generate_controller_examples(tmp_path / 'c')
+    for path in [standard, *generate_demo_decomptes(tmp_path / 'd')]:
+        sheet = load_workbook(path).active
+        assert [sheet[c].value for c in ('B36', 'C36', 'D36')] == ['Cumul actuel HT', 'Cumul précédent HT', 'Travaux du mois HT']
+        assert [sheet[c].value for c in ('A37', 'A44', 'A45', 'A46')] == ['Total HT', 'Net HT', 'TVA 20%', 'Total TTC']
+        assert sheet['D46'].number_format == '#,##0.00' and sheet['D46'].font.b and not sheet.sheet_view.showGridLines
+        assert sheet['B36'].fill.fill_type == 'solid' and sheet.column_dimensions['A'].width > 20
+    situation = load_workbook(new_layout).active
+    assert situation['F8'].fill.fill_type == 'solid' and situation['H16'].number_format == '#,##0.00'

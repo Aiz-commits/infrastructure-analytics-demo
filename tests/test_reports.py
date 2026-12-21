@@ -86,3 +86,21 @@ def test_technical_cover_does_not_hide_review_flags(project):
     assert cover['I9'].value == 3
     assert cover['A14'].value == 'REVIEW REQUIRED'
     workbook.close()
+
+
+def test_reports_open_in_excel_one_filter_per_table(project):
+    """Excel calls a file damaged when a sheet has both a table and its own filter on the same cells."""
+    from openpyxl import load_workbook
+    build_reports(project)
+    for path in sorted((project / 'outputs').glob('*.xlsx')):
+        for sheet in load_workbook(path):
+            assert not (sheet.tables and sheet.auto_filter.ref), f'{path.name} / {sheet.title}'
+            assert all(table.autoFilter for table in sheet.tables.values())
+
+
+def test_cover_bar_chart_shows_its_axes(project):
+    import zipfile
+    build_reports(project)
+    with zipfile.ZipFile(project / 'outputs' / 'rapport_audit_financier.xlsx') as archive:
+        chart = archive.read('xl/charts/chart1.xml').decode()
+    assert chart.count('<delete val="0"') == 2 and '<overlay val="0"' in chart

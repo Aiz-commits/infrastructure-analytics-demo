@@ -8,10 +8,91 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from scripts.controller_checks import FIELDS
 from scripts.policy import amount, expected_amounts, load_policy
+from scripts.report_styles import AMBER, AMBER_BG, INK, LINE, MUTED, NAVY, PALE, page
 
 MONTHLY_WORKS = [480000, 640000, 810000, 820000]
+MONEY = '#,##0.00'
+
+
+def _style(sheet, cells, *, size=11, color=INK, bold=False, fill=None, align=None, line=False, money=False, wrap=False):
+    for row in sheet[cells]:
+        for cell in row:
+            cell.font = Font(name='Calibri', size=size, bold=bold, color=color)
+            cell.alignment = Alignment(horizontal=align, vertical='center', wrap_text=wrap)
+            if fill:
+                cell.fill = PatternFill('solid', fgColor=fill)
+            if line:
+                cell.border = Border(bottom=Side(style='thin', color=LINE))
+            if money:
+                cell.number_format = MONEY
+
+
+def _style_identity(sheet, last_column):
+    """Title, synthetic-data notice, project and number: the look only, no value changes."""
+    page(sheet, landscape=False)
+    _style(sheet, f'A1:{last_column}1', size=16, bold=True, color='FFFFFF', fill=NAVY)
+    _style(sheet, f'A2:{last_column}2', size=9, bold=True, color=AMBER, fill=AMBER_BG)
+    _style(sheet, 'A3:A4', color=MUTED)
+    _style(sheet, 'B3:B4', bold=True, align='left')
+    sheet.row_dimensions[1].height, sheet.row_dimensions[2].height = 32, 18
+
+
+def style_statement(sheet):
+    """Make a statement readable for a person. The amounts stay in the exact cells the checks read."""
+    lines = sheet['A9'].value is not None
+    last = 'G' if lines else 'D'
+    _style_identity(sheet, last)
+    for column, width in zip('ABCDEFG', (24, 26, 21, 21, 14, 16, 20)):
+        if column <= last:
+            sheet.column_dimensions[column].width = width
+    end = 5
+    if lines:
+        _style(sheet, 'A9:G9', bold=True, color='FFFFFF', fill=NAVY, wrap=True, align='center')
+        sheet.row_dimensions[9].height = 32
+        end = 9
+        while sheet.cell(end + 1, 1).value:
+            end += 1
+        _style(sheet, f'A10:B{end}', line=True)
+        _style(sheet, f'C10:C{end}', line=True, align='center')
+        _style(sheet, f'D10:E{end}', line=True, align='right')
+        _style(sheet, f'F10:G{end}', line=True, align='right', money=True)
+        for row in sheet[f'D10:E{end}']:
+            for cell in row:
+                cell.number_format = '#,##0'
+    for row in range(end + 2, 35):  # empty rows of the official form: kept, because the checks use fixed cells
+        sheet.row_dimensions[row].height = 2
+    for cell, text in {'A36': 'Récapitulatif (DH)', 'B36': 'Cumul actuel HT', 'C36': 'Cumul précédent HT',
+                       'D36': 'Travaux du mois HT', 'A37': 'Total HT', 'A44': 'Net HT', 'A45': 'TVA 20%',
+                       'A46': 'Total TTC'}.items():
+        sheet[cell] = text
+    _style(sheet, 'A36:D36', bold=True, color='FFFFFF', fill=NAVY, align='right')
+    sheet['A36'].alignment = Alignment(horizontal='left', vertical='center')
+    for row in (37, 39, 44, 45):
+        _style(sheet, f'A{row}:A{row}', line=True)
+        _style(sheet, f'B{row}:D{row}', line=True, align='right', money=True)
+    _style(sheet, 'A46:A46', size=12, bold=True, fill=PALE)
+    _style(sheet, 'B46:D46', size=12, bold=True, fill=PALE, align='right', money=True)
+    for row in (38, 40, 41, 42, 43):
+        sheet.row_dimensions[row].height = 4
+    for row in (36, 37, 39, 44, 45, 46):
+        sheet.row_dimensions[row].height = 22
+
+
+def style_new_layout(sheet):
+    _style_identity(sheet, 'H')
+    for column, width in {'A': 18, 'B': 16, 'C': 3, 'D': 3, 'E': 3, 'F': 30, 'G': 3, 'H': 20}.items():
+        sheet.column_dimensions[column].width = width
+    _style(sheet, 'F8:H8', bold=True, color='FFFFFF', fill=NAVY)
+    sheet['H8'].alignment = Alignment(horizontal='right', vertical='center')
+    _style(sheet, 'F10:G15', line=True)
+    _style(sheet, 'H10:H15', line=True, align='right', money=True)
+    _style(sheet, 'F16:G16', size=12, bold=True, fill=PALE)
+    _style(sheet, 'H16:H16', size=12, bold=True, fill=PALE, align='right', money=True)
+    for row in (8, *range(10, 17)):
+        sheet.row_dimensions[row].height = 22
 
 
 def generate_demo_decomptes(folder, policy=None):
@@ -36,6 +117,7 @@ def generate_demo_decomptes(folder, policy=None):
                             'D39': expected['Retention'], 'D44': expected['Net HT'],
                             'D45': expected['VAT'], 'D46': expected['TTC']}.items():
             sheet[cell] = float(value)
+        style_statement(sheet)
         path = folder / f'DEMO_DP_N{number}.xlsx'
         workbook.save(path)
         workbook.close()
@@ -201,6 +283,7 @@ def generate_controller_examples(folder, policy=None):
     for cell, field in {'B37': 'cumulative', 'C37': 'previous', 'D37': 'works', 'D39': 'retention',
                         'D44': 'net', 'D45': 'vat', 'D46': 'ttc'}.items():
         sheet[cell] = float(values[field])
+    style_statement(sheet)
     paths.append(folder / 'DEMO_DP_N5.xlsx')
     workbook.save(paths[-1])
     workbook.close()
@@ -209,6 +292,7 @@ def generate_controller_examples(folder, policy=None):
     sheet['F8'], sheet['H8'] = 'Désignation', 'Montant (DH)'
     for row, (field, label) in enumerate(NEW_LAYOUT_ROWS, start=10):
         sheet[f'F{row}'], sheet[f'H{row}'] = label, float(values[field])
+    style_new_layout(sheet)
     paths.append(folder / 'DEMO_DP_N5_NEW_LAYOUT.xlsx')
     workbook.save(paths[-1])
     workbook.close()

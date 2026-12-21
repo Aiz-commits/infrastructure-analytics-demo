@@ -1,12 +1,12 @@
 {
-  "generated_at_utc": "2026-11-10T20:21:31.279701+00:00",
+  "generated_at_utc": "2026-12-21T14:04:24.273223+00:00",
   "rule_version": "demo-finance-v1",
   "policy_name": "Synthetic demonstration assumptions — not a contractual or tax opinion",
   "inputs": {
-    "demo_decomptes/DEMO_DP_N1.xlsx": "5a2aaa73333004dc479352f2bebe861c81878af268f45013df3e80daec3618f9",
-    "demo_decomptes/DEMO_DP_N2.xlsx": "a5d08475d476a43336c225a96206086d7dfc586575940b0a26fd762eaa8977da",
-    "demo_decomptes/DEMO_DP_N3.xlsx": "4c6d3dd7ecd81f28b0389af02af16cdddb818467140e99b85e57a7166a551e7e",
-    "demo_decomptes/DEMO_DP_N4.xlsx": "584fbf69906da2ad64f679682407acd4e5274655bc3e766c3a8ad02975622fc6",
+    "demo_decomptes/DEMO_DP_N1.xlsx": "01b8ccdba8e420111a65daed4f40edc72cf2e7d38bf1b0003fe27c9eb0078a4b",
+    "demo_decomptes/DEMO_DP_N2.xlsx": "28bb4fb8641a094aea4302542f1dae1598201e45747a1bf82699817e4afaa1c8",
+    "demo_decomptes/DEMO_DP_N3.xlsx": "9ad7b2be649999ad3558e380b9f56702d7759958c97f20e3c333f0463d1f3403",
+    "demo_decomptes/DEMO_DP_N4.xlsx": "5d5cc89a84adb3f655374cb8c4cb7a7673f5bfe1b4e5cc3fa321b6b3c882caae",
     "scripts/demo_technical.csv": "79038ad6b684f28e176aeba5d19b01e44eb0b16445d1b1ee9b5a1705af07e807"
   },
   "rules": {
@@ -15,15 +15,15 @@
     "scripts/decompte_extractor.py": "9f8348433432bc0301fffb347ad048e4ec82dd652b4bacd977840c790e0e9755",
     "scripts/workbooks.py": "bdde4fc8678c44841b10869e74ad0f3906458c2b7c73950f77b61f10601845ba",
     "scripts/audit.py": "3e0dd8fc584c58019bf1d42248323b0f8be272c076c6418dee3f390ccfcaf35e",
-    "scripts/reports.py": "d632edb5620374abbc917495df16aae4089dbc8e25b14391e147dc2aca1b5529",
-    "scripts/report_styles.py": "06e10e2735e8b8007a0c4ea9ebeadeec014912f6e8aff706398ee343d9027330"
+    "scripts/reports.py": "ee4a77ae2bad4d67bc9a76c10acabca4416e998bef7852b83363ffdb8a780e79",
+    "scripts/report_styles.py": "a8e9bac233ea376327d3059076e89024ebb7db52435a1ac2138ee45c403312e4"
   },
   "artifacts": {
-    "financial_analysis.xlsx": "bc987faabf748264da9e56a31f8ed6a4ea01acc788fda470578783ea2ad111b7",
-    "financial_audit.xlsx": "17a8a2ab3b138f33f53a1c2cdb9a09cc29d5b6e5d1093d4976babac7690857b6",
-    "verification_calculs.xlsx": "4d1fccc600bd734b9a64dc6c06c552353c972ccf13de0ee0389b3906f6c4c80c",
-    "verification_retention_tva.xlsx": "627e2858185ac330841e95ad1bad514780e388826bf9fc29d8ceaf254b6d8bf3",
-    "rapport_audit_financier.xlsx": "3dd1a377dc3c7d291348cc0c858cafdad64871737844f42c0255c68efcf25268",
-    "audit_technique_valide.xlsx": "9b614328922cb3d5057bd031be2b2cd327e50a60591988ce34dfd6e7051e33e2"
+    "financial_analysis.xlsx": "e011e7692b9ea32daa0dc599832186676c84231d2499f2a0e496d4f62985acbb",
+    "financial_audit.xlsx": "2e3726f7211479bcb3ba426eefb6dc3adc42e152a08e701b1f2b182683f76b6a",
+    "verification_calculs.xlsx": "90de4d92586d6306db3bdcf7dd8554890b87b314e63ee76c60cc4648dc123d2d",
+    "verification_retention_tva.xlsx": "b0af7ce9c184e668e8a874a102e00559d53dc756ee7e97357e8f8b7b97fec37c",
+    "rapport_audit_financier.xlsx": "37b1e0d92d9d36379a83bac55c6e90a1570f12e96b50863917b8351b5f9630e0",
+    "audit_technique_valide.xlsx": "d6273e910037f9e07e033f71ccd3e84ccc64746c88a98e40f1a6252b9f5c7afc"
   }
 }

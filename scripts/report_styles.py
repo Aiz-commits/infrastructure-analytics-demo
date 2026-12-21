@@ -5,6 +5,9 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.chart import BarChart, DoughnutChart, Reference
 from openpyxl.chart.series import DataPoint
+from openpyxl.chart.shapes import GraphicalProperties
+from openpyxl.drawing.line import LineProperties
+from openpyxl.worksheet.filters import AutoFilter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.page import PageMargins
 
@@ -78,8 +81,9 @@ def detail(sheet, number):
             sheet.column_dimensions[get_column_letter(column)].hidden = True
     table = Table(displayName=f'AuditDetail{number}', ref=sheet.dimensions)
     table.tableStyleInfo = TableStyleInfo(name='TableStyleMedium2', showRowStripes=True)
+    # The table carries its own filter. A second one on the sheet makes Excel refuse the file as damaged.
+    table.autoFilter = AutoFilter(ref=sheet.dimensions)
     sheet.add_table(table)
-    sheet.auto_filter.ref = sheet.dimensions
 
 
 def band(sheet, cell_range, text, size=11, color=INK, fill=None, bold=False):
@@ -174,12 +178,15 @@ def style_report(workbook, filename, sheets, metadata, policy, records, comparis
         for row in records:
             chart_data.append([f"D{row['Statement number']}", float(row['Works HT'])])
         chart = BarChart()
-        chart.title, chart.legend, chart.y_axis.title = 'Works by statement', None, 'DH HT'
-        chart.y_axis.numFmt = '#,##0'
+        chart.title, chart.legend = 'Works by statement (DH HT)', None
+        chart.y_axis.number_format = '#,##0'
+        chart.x_axis.delete = chart.y_axis.delete = False  # Recent openpyxl hides both axes by default.
+        chart.y_axis.majorGridlines.spPr = GraphicalProperties(ln=LineProperties(solidFill=LINE, w=6350))
         chart.add_data(Reference(chart_data, min_col=2, min_row=1, max_row=len(records)+1), titles_from_data=True)
         chart.set_categories(Reference(chart_data, min_col=1, min_row=2, max_row=len(records)+1))
         chart.series[0].graphicalProperties.solidFill = TEAL
         chart.series[0].graphicalProperties.line.noFill = True
+    chart.title.overlay = False
     chart.width, chart.height = 9.2, 6.8
     cover.add_chart(chart, 'G14')
     chart_data.sheet_state = 'hidden'

@@ -74,7 +74,7 @@ def build_reports(root=ROOT):
     manifest = {
         'generated_at_utc': datetime.now(timezone.utc).isoformat(), 'rule_version': policy.version,
         'policy_name': policy.name,
-        'inputs': {str(path.relative_to(root)): digest(path) for path in inputs},
+        'inputs': {path.relative_to(root).as_posix(): digest(path) for path in inputs},
         'rules': {name: digest(root / name) for name in RULE_FILES},
         'artifacts': {},
     }
@@ -125,7 +125,7 @@ def verified_report(filename, root=ROOT):
             if required not in manifest['inputs'] and required not in manifest['rules']:
                 raise ValueError('Report provenance is incomplete.')
         declared_sources = {name for name in manifest['inputs'] if name.startswith('demo_decomptes/')}
-        actual_sources = {str(path.relative_to(root)) for path in (root / 'demo_decomptes').glob('*.xlsx')}
+        actual_sources = {path.relative_to(root).as_posix() for path in (root / 'demo_decomptes').glob('*.xlsx')}
         if actual_sources != declared_sources:
             raise ValueError('Demo statement collection changed; regenerate reports.')
         path = root / 'outputs' / filename
