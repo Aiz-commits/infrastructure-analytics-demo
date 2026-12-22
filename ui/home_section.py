@@ -4,6 +4,7 @@ import streamlit as st
 from scripts.benchmark import planted_results
 from scripts.controller_checks import CHECK_ORDER, EXAMPLES_DIR, OPTIONAL_CHECKS
 from scripts.site_photos import TITLES as SITE_TITLES
+from ui.lang import t
 from ui.nav import CONTROLLER_PAGE, go_to, load_example
 from ui.portfolio_section import PORTFOLIO_PAGE
 from ui.style import card, html, pill, stat
@@ -61,29 +62,42 @@ def _grid(items, columns):
 
 
 def home_section():
-    html(pill('Student project · all data is synthetic'))
-    html('<div class="aic-h1">Check a public-works payment statement in seconds.</div>'
-         '<div class="aic-sub">The <b>AI Controller</b> reads a Moroccan décompte, runs every check in Python and tells '
-         'you what needs review — with the exact cell or line. The AI never computes money; a human always decides.</div>')
+    html(pill(t('Student project · all data is synthetic')))
+    html(t('<div class="aic-h1">Check a public-works payment statement in seconds.</div>'
+           '<div class="aic-sub">The <b>AI Controller</b> reads a Moroccan décompte, runs every check in Python and tells '
+           'you what needs review — with the exact cell or line. The AI never computes money; a human always decides.</div>',
+           '<div class="aic-h1">Contrôlez un décompte de travaux publics en quelques secondes.</div>'
+           "<div class=\"aic-sub\">L'<b>AI Controller</b> lit un décompte marocain, fait tous les contrôles en Python et vous "
+           "dit quoi revoir — avec la cellule ou la ligne exacte. L'IA ne calcule jamais d'argent ; un humain décide "
+           'toujours.</div>'))
     with st.container(horizontal=True, wrap=True, gap='small'):  # Buttons size to their text; wrap on phones.
-        st.button('▶ Try it now', key='home_try', type='primary', on_click=_try_it, width='content')
-        st.button('📊 See the portfolio view', key='home_portfolio', on_click=go_to, args=(PORTFOLIO_PAGE,),
+        st.button(t('▶ Try it now', '▶ Essayer maintenant'), key='home_try', type='primary', on_click=_try_it, width='content')
+        st.button(t('📊 See the portfolio view', '📊 Voir le portefeuille'), key='home_portfolio', on_click=go_to, args=(PORTFOLIO_PAGE,),
                   width='content')
-    st.caption('One click loads a synthetic example: 4 planted problems in the décompte + 2 in the site photos.')
+    st.caption(t('One click loads a synthetic example: 4 planted problems in the décompte + 2 in the site photos.',
+                 'Un clic charge un exemple fictif : 4 problèmes cachés dans le décompte + 2 dans les photos de chantier.'))
 
-    _grid([stat(value, label) for value, label in home_stats()], 4)
+    _grid([stat(value, t(label)) for value, label in home_stats()], 4)
 
-    html('<div class="aic-eyebrow">Tested</div><div class="aic-h2">Planted problems, caught</div>'
-         '<div class="aic-sub">Synthetic statements with errors planted on purpose, run through the same checks.</div>')
-    _grid([stat(value, label) for value, label in tested_stats()], 3)
+    html(t('<div class="aic-eyebrow">Tested</div><div class="aic-h2">Planted problems, caught</div>'
+           '<div class="aic-sub">Synthetic statements with errors planted on purpose, run through the same checks.</div>',
+           '<div class="aic-eyebrow">Testé</div><div class="aic-h2">Problèmes cachés, trouvés</div>'
+           '<div class="aic-sub">Des décomptes fictifs avec des erreurs mises exprès, passés dans les mêmes contrôles.</div>'))
+    _grid([stat(value, t(label)) for value, label in tested_stats()], 3)
 
-    html('<div class="aic-eyebrow">How it works</div><div class="aic-h2">Read · Check · Decide</div>')
-    _grid([card(title, body, icon) for icon, title, body in STEPS], 3)
+    html(t('<div class="aic-eyebrow">How it works</div><div class="aic-h2">Read · Check · Decide</div>',
+           '<div class="aic-eyebrow">Comment ça marche</div><div class="aic-h2">Lire · Contrôler · Décider</div>'))
+    _grid([card(t(title), t(body), icon) for icon, title, body in STEPS], 3)
 
-    html('<div class="aic-eyebrow">What\'s inside</div><div class="aic-h2">Built in 6 phases</div>')
-    _grid([card(f'{number} · {title}', f'{body}<div class="aic-where">On: {where}</div>', icon)
+    html(t('<div class="aic-eyebrow">What\'s inside</div><div class="aic-h2">Built in 6 phases</div>',
+           '<div class="aic-eyebrow">Ce qu\'il y a dedans</div><div class="aic-h2">Construit en 6 étapes</div>'))
+    _grid([card(f'{number} · {t(title)}',
+                f'{t(body)}<div class="aic-where">{t("On:", "Où :")} {t(where)}</div>', icon)
            for number, ((title, body, where), icon) in enumerate(zip(PHASES, PHASE_ICONS), start=1)], 3)
 
-    links = ''.join(f'<a href="{url}" target="_blank">{label}</a>' for label, url in LINKS)
-    html(f'<div class="aic-footer">{links}<br><br>Student project by Ilyass Aizzi (BBA, Al Akhawayn University). '
-         'All companies, projects and amounts are synthetic. Nothing here is real data.</div>')
+    links = ''.join(f'<a href="{url}" target="_blank">{t(label)}</a>' for label, url in LINKS)
+    html(f'<div class="aic-footer">{links}<br><br>' +
+         t('Student project by Ilyass Aizzi (BBA, Al Akhawayn University). '
+           'All companies, projects and amounts are synthetic. Nothing here is real data.',
+           "Projet étudiant d'Ilyass Aizzi (BBA, Université Al Akhawayn). "
+           "Les entreprises, projets et montants sont tous fictifs. Aucune donnée réelle ici.") + '</div>')

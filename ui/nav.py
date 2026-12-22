@@ -3,6 +3,7 @@ import hashlib
 
 import streamlit as st
 
+from ui.lang import current, t
 from ui.portfolio_section import PORTFOLIO_PAGE
 from ui.style import html, pill
 
@@ -13,9 +14,24 @@ OLD_PAGES = ('Overview', 'Financial Audit', 'Technical Monitoring', 'Document An
 MAIN_PAGES = (HOME, CONTROLLER_PAGE, PORTFOLIO_PAGE, OLDER)
 
 
+def _key(name):
+    return name if current() == 'en' else f'{name}_{current()}'
+
+
+def _menu(label, options, name, **args):
+    """A menu with one widget per language: a menu whose labels change looks empty after a switch otherwise."""
+    key = _key(name)
+    if key not in st.session_state:
+        st.session_state[key] = st.session_state.get(f'saved_{name}', options[0])
+    names = {option: t(option) for option in options}
+    st.session_state[f'saved_{name}'] = st.sidebar.radio(t(label), options, key=key, format_func=names.get, **args)
+    return st.session_state[f'saved_{name}']
+
+
 def go_to(page):
     """For on_click callbacks: change the page before the rerun, so the menu follows the button."""
-    st.session_state['nav'] = page
+    st.session_state['saved_nav'] = page
+    st.session_state[_key('nav')] = page
 
 
 def set_source(name, data, example):
@@ -34,11 +50,11 @@ def navigation():
     """Render the sidebar menu and return the page to show (never OLDER itself)."""
     with st.sidebar:
         html('<div class="aic-brand">🏗️ AI Controller</div>'
-             '<div class="aic-brand-sub">Public-works payment checks · demo</div>')
-    page = st.sidebar.radio('Menu', MAIN_PAGES, key='nav', label_visibility='collapsed')
+             f'<div class="aic-brand-sub">{t("Public-works payment checks · demo")}</div>')
+    page = _menu('Menu', MAIN_PAGES, 'nav', label_visibility='collapsed')
     if page == OLDER:
-        page = st.sidebar.radio('Saved reports', OLD_PAGES, key='nav_old')
-        st.sidebar.caption('The first version of the project: saved Excel reports. Uploads do not change them.')
+        page = _menu('Saved reports', OLD_PAGES, 'nav_old')
+        st.sidebar.caption(t('The first version of the project: saved Excel reports. Uploads do not change them.'))
     with st.sidebar:
-        html(pill('All data is synthetic'))
+        html(pill(t('All data is synthetic')))
     return page

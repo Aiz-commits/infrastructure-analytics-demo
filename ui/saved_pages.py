@@ -13,6 +13,7 @@ from scripts import reports
 from scripts.audit import all_passed, audit_batch, display_frame
 from scripts.decompte_extractor import extract_decompte
 from scripts.workbooks import MAX_FILES, preview_workbook, workbook_bytes
+from ui.lang import message, num, t, table
 from ui.style import html, page_header, stat
 
 # The saved Excel reports keep their original (French) column names; the site shows them in English.
@@ -42,7 +43,7 @@ def read_table(data, sheet):
 
 def _when(stamp):
     try:
-        return datetime.fromisoformat(str(stamp)).strftime('%d %b %Y, %H:%M UTC')
+        return datetime.fromisoformat(str(stamp)).strftime(t('%d %b %Y, %H:%M UTC', '%d/%m/%Y, %H:%M UTC'))
     except ValueError:
         return str(stamp)
 
@@ -52,14 +53,15 @@ def report_table(filename, columns, sheet='Sheet1'):
     frame = read_table(data, sheet)
     if frame.empty or not set(columns).issubset(frame.columns):
         raise ValueError('Report is empty or its required columns are missing.')
-    st.caption(f"Saved synthetic report · generated {_when(manifest['generated_at_utc'])} · "
-               f"rules {manifest['rule_version']}")
+    when, rules = _when(manifest['generated_at_utc']), manifest['rule_version']
+    st.caption(t(f'Saved synthetic report · generated {when} · rules {rules}',
+                 f'Rapport fictif enregistré · créé le {when} · règles {rules}'))
     return frame
 
 
 def _show(frame, **kwargs):
     """English column names, '—' for blanks, thousands separators on every number column."""
-    frame = frame.rename(columns=COLUMNS)
+    frame = table(frame.rename(columns=COLUMNS))
     numbers = {c: st.column_config.NumberColumn(format='localized')
                for c in frame.columns
                if pd.api.types.is_numeric_dtype(frame[c]) and not pd.api.types.is_bool_dtype(frame[c])}
@@ -74,7 +76,8 @@ def show_status(statuses, success_message):
         st.success(success_message)
     else:
         count = sum(value != 'OK' for value in values)
-        st.warning(f'{count} row(s) need review or have a missing status. No overall pass is confirmed.')
+        st.warning(t(f'{count} row(s) need review or have a missing status. No overall pass is confirmed.',
+                     f'{count} ligne(s) à revoir ou sans statut. Rien ne confirme que tout est bon.'))
 
 
 def _overview(policy):
@@ -86,36 +89,39 @@ def _overview(policy):
     cumulative = Decimal(str(frame['Cumul actuel HT'].iloc[-1]))
     ratio = cumulative * (Decimal('1') + policy.vat_rate) / policy.contract_ttc
     a, b, c = st.columns(3)
-    a.markdown(stat(f'{cumulative:,.0f}', 'Cumulative works (DH, before VAT)'), unsafe_allow_html=True)
-    b.markdown(stat(f'{policy.contract_ttc:,.0f}', 'Contract value (DH, incl. VAT)'), unsafe_allow_html=True)
-    c.markdown(stat(f'{ratio:.0%}', 'Share of the contract billed (incl. VAT)'), unsafe_allow_html=True)
-    st.caption('Billed amount grossed up for VAT, before retention. Not physical progress or a payment amount.')
+    a.markdown(stat(num(f'{cumulative:,.0f}'), t('Cumulative works (DH, before VAT)', 'Travaux cumulés (DH, HT)')), unsafe_allow_html=True)
+    b.markdown(stat(num(f'{policy.contract_ttc:,.0f}'), t('Contract value (DH, incl. VAT)', 'Montant du marché (DH, TTC)')), unsafe_allow_html=True)
+    c.markdown(stat(f'{ratio:.0%}', t('Share of the contract billed (incl. VAT)', 'Part du marché facturée (TTC)')), unsafe_allow_html=True)
+    st.caption(t('Billed amount grossed up for VAT, before retention. Not physical progress or a payment amount.',
+                 "Montant facturé avec la TVA, avant retenue. Ce n'est ni l'avancement réel ni un montant à payer."))
     order = frame['Decompte'].tolist()
-    for title, column, kind in (('Cumulative works by décompte', 'Cumul actuel HT', 'line'),
-                                ('Works per décompte', 'Travaux du mois HT', 'bar')):
+    for title, column, kind in ((t('Cumulative works by décompte', 'Travaux cumulés par décompte'), 'Cumul actuel HT', 'line'),
+                                (t('Works per décompte', 'Travaux par décompte'), 'Travaux du mois HT', 'bar')):
         st.subheader(title)
         chart = alt.Chart(frame).mark_line(point=True) if kind == 'line' else alt.Chart(frame).mark_bar()
         st.altair_chart(chart.encode(
             x=alt.X('Decompte:N', sort=order, title='Décompte'),
-            y=alt.Y(f'{column}:Q', axis=alt.Axis(format=',.0f'), title='DH (before VAT)'),
+            y=alt.Y(f'{column}:Q', axis=alt.Axis(format=',.0f'), title=t('DH (before VAT)', 'DH (HT)')),
             tooltip=['Decompte', alt.Tooltip(f'{column}:Q', format=',.2f')]), width='stretch')
     _show(frame.drop(columns='Number'))
 
 
 def _financial_audit():
     continuity = report_table('financial_audit.xlsx', ['Comparison', 'Difference DH', 'Status'])
-    st.subheader('Continuity between décomptes')
-    st.caption("Each décompte's 'previous cumulative' must equal the cumulative of the one before.")
+    st.subheader(t('Continuity between décomptes', 'Continuité entre décomptes'))
+    st.caption(t("Each décompte's 'previous cumulative' must equal the cumulative of the one before.",
+                 'Le « cumul précédent » de chaque décompte doit être égal au cumul de celui d\'avant.'))
     _show(continuity)
-    show_status(continuity['Status'], 'All saved continuity checks passed.')
+    show_status(continuity['Status'], t('All saved continuity checks passed.', 'Tous les contrôles de continuité enregistrés sont bons.'))
     taxes = report_table('verification_retention_tva.xlsx', ['Décompte', 'Statut'])
-    st.subheader('Retention, VAT and total (TTC)')
+    st.subheader(t('Retention, VAT and total (TTC)', 'Retenue, TVA et total (TTC)'))
     short = [c for c in ('Décompte', 'Retenue déclarée', 'TVA déclarée', 'TTC déclaré', 'Écart maximum DH', 'Statut')
              if c in taxes.columns]
     _show(taxes[short])
-    with st.expander('Show every computed and stated amount'):
+    with st.expander(t('Show every computed and stated amount', 'Voir tous les montants calculés et déclarés')):
         _show(taxes)
-    show_status(taxes['Statut'], 'All saved arithmetic checks passed under the demo settings.')
+    show_status(taxes['Statut'], t('All saved arithmetic checks passed under the demo settings.',
+                                        'Tous les calculs enregistrés sont bons avec les réglages de la démo.'))
 
 
 def _technical():
@@ -123,85 +129,97 @@ def _technical():
                              'Controle_D3_D4')
     passed = int((technical['Statut validation'] == 'OK').sum())
     a, b, c = st.columns(3)
-    a.markdown(stat(len(technical), 'Work items examined'), unsafe_allow_html=True)
-    b.markdown(stat(passed, 'Passed'), unsafe_allow_html=True)
-    c.markdown(stat(len(technical) - passed, 'Need review'), unsafe_allow_html=True)
+    a.markdown(stat(len(technical), t('Work items examined', 'Ouvrages vérifiés')), unsafe_allow_html=True)
+    b.markdown(stat(passed, t('Passed', 'Bons')), unsafe_allow_html=True)
+    c.markdown(stat(len(technical) - passed, t('Need review', 'À revoir')), unsafe_allow_html=True)
     categories = technical['Categorie'].dropna().unique().tolist()
-    selected = st.selectbox('Work category (code)', categories)
+    selected = st.selectbox(t('Work category (code)', 'Catégorie de travaux (code)'), categories)
     shown = technical[technical['Categorie'] == selected].drop(columns=['Categorie'])
     first = [c for c in ('Statut validation', 'Code', 'Designation D4') if c in shown.columns]
     shown = shown[first + [c for c in shown.columns if c not in first]]
     _show(shown)
-    st.caption('Quantity arithmetic and contract-quantity check only (D3 → D4). A flag means "look at this", '
-               'not a proven construction error.')
+    st.caption(t('Quantity arithmetic and contract-quantity check only (D3 → D4). A flag means "look at this", '
+                 'not a proven construction error.',
+                 'Calcul des quantités et comparaison avec le marché seulement (D3 → D4). Un signalement veut dire '
+                 '« à regarder », pas une erreur de chantier prouvée.'))
 
 
 def _document_analysis(policy):
-    html('<div class="aic-card"><div class="title">Tip</div><div class="body">The <b>🤖 AI Controller</b> does '
-         'this with one click, for Excel, PDF and photos. This older page checks Excel files only.</div></div>')
-    st.subheader('One décompte')
-    st.caption('Files stay in this session only. Limit: 10 MB per file. Formulas use the values last saved by Excel.')
-    uploaded = st.file_uploader('Choose a synthetic Excel décompte', type=['xlsx'], key='decompte_upload')
+    html(t('<div class="aic-card"><div class="title">Tip</div><div class="body">The <b>🤖 AI Controller</b> does '
+           'this with one click, for Excel, PDF and photos. This older page checks Excel files only.</div></div>',
+           '<div class="aic-card"><div class="title">Astuce</div><div class="body">Le <b>🤖 AI Controller</b> fait '
+           'cela en un clic, pour Excel, PDF et photos. Cette ancienne page vérifie seulement les fichiers Excel.</div></div>'))
+    st.subheader(t('One décompte', 'Un décompte'))
+    st.caption(t('Files stay in this session only. Limit: 10 MB per file. Formulas use the values last saved by Excel.',
+                 'Les fichiers restent dans cette session. Limite : 10 Mo par fichier. Pour les formules, on lit la '
+                 'dernière valeur enregistrée par Excel.'))
+    uploaded = st.file_uploader(t('Choose a synthetic Excel décompte', 'Choisissez un décompte Excel fictif'), type=['xlsx'], key='decompte_upload')
     if uploaded is not None:
         try:
             data = workbook_bytes(uploaded)
             names, _ = preview_workbook(data)
-            selected_sheet = st.selectbox('Worksheet to check', names)
+            selected_sheet = st.selectbox(t('Worksheet to check', 'Feuille à vérifier'), names)
             _, rows = preview_workbook(data, selected_sheet)
             preview = pd.DataFrame(rows).dropna(how='all').dropna(axis=1, how='all')
-            with st.expander('Worksheet preview (first 30 rows)'):
+            with st.expander(t('Worksheet preview (first 30 rows)', 'Aperçu de la feuille (30 premières lignes)')):
                 st.dataframe(preview.fillna('').astype(str), hide_index=True, width='stretch')
             result = extract_decompte(data, sheet_name=selected_sheet, policy=policy)
             a, b, c = st.columns(3)
-            a.markdown(stat(f"{result['Works HT']:,.2f}", 'Works (DH, before VAT)'), unsafe_allow_html=True)
-            b.markdown(stat(f"{result['Retention']:,.2f}", 'Retention (DH)'), unsafe_allow_html=True)
-            c.markdown(stat(f"{result['TTC']:,.2f}", 'Total incl. VAT (DH)'), unsafe_allow_html=True)
+            a.markdown(stat(num(f"{result['Works HT']:,.2f}"), t('Works (DH, before VAT)', 'Travaux (DH, HT)')), unsafe_allow_html=True)
+            b.markdown(stat(num(f"{result['Retention']:,.2f}"), t('Retention (DH)', 'Retenue (DH)')), unsafe_allow_html=True)
+            c.markdown(stat(num(f"{result['TTC']:,.2f}"), t('Total incl. VAT (DH)', 'Total TTC (DH)')), unsafe_allow_html=True)
             if result['Status'] == 'OK':
-                st.success('Arithmetic and cumulative identity passed under the demo settings.')
+                st.success(t('Arithmetic and cumulative identity passed under the demo settings.',
+                             'Les calculs et le cumul sont bons avec les réglages de la démo.'))
             else:
-                st.warning(f"{result['Status']}: {result['Validation issues']}")
-            st.dataframe(display_frame([result]), hide_index=True, width='stretch')
-            st.caption('A single décompte cannot show continuity with another one — use the section below.')
+                st.warning(f"{t(result['Status'])}: {message(result['Validation issues'])}")
+            st.dataframe(table(display_frame([result])), hide_index=True, width='stretch')
+            st.caption(t('A single décompte cannot show continuity with another one — use the section below.',
+                         'Un seul décompte ne montre pas la continuité avec un autre — utilisez la partie en dessous.'))
         except ValueError as error:
-            st.error(str(error))
+            st.error(message(error))
         except Exception:
-            st.error('Cannot analyze this workbook. Check its format and supported summary layout.')
+            st.error(t('Cannot analyze this workbook. Check its format and supported summary layout.',
+                       "Impossible d'analyser ce fichier. Vérifiez son format et son modèle."))
 
-    st.subheader('Several décomptes (continuity)')
-    st.caption(f'Upload 2–{MAX_FILES} consecutive décomptes from one project (50 MB in total).')
-    multi_files = st.file_uploader('Choose several synthetic Excel décomptes', type=['xlsx'],
+    st.subheader(t('Several décomptes (continuity)', 'Plusieurs décomptes (continuité)'))
+    st.caption(t(f'Upload 2–{MAX_FILES} consecutive décomptes from one project (50 MB in total).',
+                 f'Déposez 2 à {MAX_FILES} décomptes qui se suivent, du même projet (50 Mo au total).'))
+    multi_files = st.file_uploader(t('Choose several synthetic Excel décomptes', 'Choisissez plusieurs décomptes Excel fictifs'), type=['xlsx'],
                                    accept_multiple_files=True, key='multi_decompte_upload')
     if multi_files:
         batch = audit_batch([(file.name, file) for file in multi_files], policy)
         if batch.records:
-            st.dataframe(display_frame(batch.records), hide_index=True, width='stretch')
+            st.dataframe(table(display_frame(batch.records)), hide_index=True, width='stretch')
         if batch.comparisons:
-            st.caption('Continuity between consecutive décomptes')
-            st.dataframe(display_frame(batch.comparisons), hide_index=True, width='stretch')
+            st.caption(t('Continuity between consecutive décomptes', 'Continuité entre décomptes qui se suivent'))
+            st.dataframe(table(display_frame(batch.comparisons)), hide_index=True, width='stretch')
         a, b, c = st.columns(3)
-        a.metric('Files received', batch.requested)
-        b.metric('Files read', len(batch.records))
-        c.metric('Continuity checks passed', sum(row['Status'] == 'OK' for row in batch.comparisons))
+        a.metric(t('Files received', 'Fichiers reçus'), batch.requested)
+        b.metric(t('Files read', 'Fichiers lus'), len(batch.records))
+        c.metric(t('Continuity checks passed', 'Contrôles de continuité bons'), sum(row['Status'] == 'OK' for row in batch.comparisons))
         if batch.status == 'OK':
-            st.success('All uploaded statements and all continuity checks passed under the demo settings.')
+            st.success(t('All uploaded statements and all continuity checks passed under the demo settings.',
+                         'Tous vos décomptes et tous les contrôles de continuité sont bons avec les réglages de la démo.'))
         else:
-            st.warning('Not complete, or something needs review. No overall pass is confirmed.')
+            st.warning(t('Not complete, or something needs review. No overall pass is confirmed.',
+                         'Incomplet, ou quelque chose est à revoir. Rien ne confirme que tout est bon.'))
             for issue in batch.issues:
-                st.write(f'• {issue}')
+                st.write(f'• {message(issue)}')
 
 
 def _report_center():
     for label, filename in reports.REPORT_NAMES.items():
         try:
             data, _ = reports.verified_report(filename)
-            st.download_button(label=f'⬇ {label}', data=data, file_name=filename, key=filename,
+            st.download_button(label=f'⬇ {t(label)}', data=data, file_name=filename, key=filename,
                                mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         except ValueError as error:
-            st.warning(f'{label}: {error}')
+            st.warning(f'{t(label)}: {message(error)}')
 
 
 def saved_reports_page(page, policy):
-    page_header(f'🗂️ {page}', SUBTITLES[page])
+    page_header(f'🗂️ {t(page)}', t(SUBTITLES[page]))
     if page == 'Document Analysis':
         _document_analysis(policy)
         return
@@ -209,5 +227,6 @@ def saved_reports_page(page, policy):
         {'Overview': lambda: _overview(policy), 'Financial Audit': _financial_audit,
          'Technical Monitoring': _technical, 'Report Center': _report_center}[page]()
     except (ValueError, KeyError, OSError, IndexError) as error:
-        st.error(f'Demo report unavailable: {error}')
-        st.info('To rebuild the saved reports locally: python -m scripts.reports. Document Analysis still works.')
+        st.error(t(f'Demo report unavailable: {error}', f'Rapport indisponible : {message(error)}'))
+        st.info(t('To rebuild the saved reports locally: python -m scripts.reports. Document Analysis still works.',
+                  "Pour recréer les rapports sur votre PC : python -m scripts.reports. L'analyse de documents marche toujours."))

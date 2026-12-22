@@ -6,6 +6,7 @@ from scripts.documents import check_limits, detect_kind
 from scripts.intake import read_document_with_ai
 from scripts.pdf_reader import trace_pdf
 from scripts.vision_reader import parse_vision_answer
+from ui.lang import t
 
 AI_CALL_LIMIT = 10
 SAVED_BADGE = 'Saved AI answer for this example (AI offline right now)'
@@ -63,7 +64,7 @@ def live_document_read(source, kind, key):
     if not ai_call_allowed(cache_key):
         return None, None, f'AI limit reached for this session ({AI_CALL_LIMIT} calls). Use an .xlsx décompte.'
     try:
-        with st.spinner('Gemini is reading the document…'):
+        with st.spinner(t('Gemini is reading the document…', 'Gemini lit le document…')):
             statement, method = cached_document_read(source['digest'], kind, source['data'], key)
     except NotCached:
         failed.add(cache_key)
@@ -94,5 +95,5 @@ def read_document(source, kind, key, allow_ai):
     saved = saved_document_read(source, kind) if source['example'] else None
     if saved is None:
         return None, problem or UNAVAILABLE, None
-    st.info(SAVED_BADGE)
+    st.info(t(SAVED_BADGE))
     return saved[0], None, saved[1]

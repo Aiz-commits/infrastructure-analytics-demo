@@ -1,9 +1,11 @@
 """One small visual system for the whole site: cards, pills, stats, page headers. Fixed strings only (no user text)."""
 import streamlit as st
 
+from ui.lang import t
+
 CSS = """
 <style>
-.block-container {max-width: 1120px; padding-top: 2.2rem; padding-bottom: 5rem;}
+.block-container {max-width: 1120px; padding-top: 4.2rem; padding-bottom: 5rem;}
 footer {visibility: hidden;}
 h1, h2, h3 {letter-spacing: -0.015em;}
 .stButton > button, .stDownloadButton > button {border-radius: 10px; font-weight: 600; padding: 0.55rem 1.1rem;}
@@ -51,7 +53,7 @@ h1, h2, h3 {letter-spacing: -0.015em;}
 .aic-row-title {font-weight: 700; color: #0F172A; margin-bottom: 2px;}
 .aic-row span {color: #94A3B8; font-size: 0.78rem; margin-right: 4px;}
 @media (max-width: 640px) {
-  .block-container {padding-top: 3.6rem; padding-bottom: 7rem;}  /* room to scroll the last row above the badge */
+  .block-container {padding-top: 4.2rem; padding-bottom: 7rem;}  /* room to scroll the last row above the badge */
   .aic-phone {display: block;}
   [class*="st-key-aicwide_"] {display: none;}
   .aic-sub {font-size: 1rem;}
@@ -83,4 +85,4 @@ def html(markup):
 
 
 def page_header(title, subtitle):
-    html(f'<div class="aic-page-title">{title}</div><div class="aic-page-sub">{subtitle} &nbsp;{pill("Synthetic data")}</div>')
+    html(f'<div class="aic-page-title">{title}</div><div class="aic-page-sub">{subtitle} &nbsp;{pill(t("Synthetic data"))}</div>')

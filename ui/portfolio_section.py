@@ -8,6 +8,7 @@ import streamlit as st
 
 from scripts import benchmark
 from scripts.portfolio import LABEL, PROJECTS, TARGET_DAYS
+from ui.lang import columns, num, t, table
 from ui.style import page_header
 
 PORTFOLIO_PAGE = '📊 Portfolio & Risk'
@@ -26,6 +27,18 @@ HOW = f"""Each contractor gets **0–25 points** on four things, so the score is
 Bands: **0–33 Low**, **34–66 Medium**, **67–100 High**. Python computes everything; no AI is used on this page.
 Demo assumption: in this simulation, slow approvals follow the quality of the contractor's files."""
 
+HOW_FR = f"""Chaque entreprise reçoit **0 à 25 points** sur quatre sujets, donc le score va de **0 à 100** :
+
+| Sujet | Ce qui est mesuré | Points |
+|---|---|---|
+| Erreurs de décompte | Part de ses décomptes avec au moins une erreur à revoir | 50 % des décomptes → 25 |
+| Décomptes manquants | Numéros de décompte jamais envoyés | 12,5 par numéro manquant |
+| Prix au-dessus de la médiane | Part de ses prix à plus de {benchmark.ABOVE_MARKET_PCT:.0f} % au-dessus de la médiane des projets | 25 % des prix → 25 |
+| Validations lentes | Jours (médiane) entre l'envoi et la décision, au-delà de l'objectif de {TARGET_DAYS:.0f} jours | 5 par jour en plus |
+
+Niveaux : **0–33 Faible**, **34–66 Moyen**, **67–100 Élevé**. Python calcule tout ; aucune IA sur cette page.
+Hypothèse de la démo : dans cette simulation, les validations lentes viennent de la qualité des dossiers de l'entreprise."""
+
 
 UNITS = {'ml': 'm (linear)', 'U': 'unit', 'm2': 'm²', 'm3': 'm³'}
 CONTRACTOR = {p.project: p.contractor.split()[0] for p in PROJECTS}  # 'Gamma Infra (fictional)' -> 'Gamma'
@@ -36,7 +49,7 @@ def _header(project):
 
 
 def _money(value):
-    return f'{value:,.2f}'
+    return num(f'{value:,.2f}')
 
 
 def _risk_frame(rows):
@@ -47,10 +60,10 @@ def _risk_frame(rows):
 def _price_frame(rows, projects):
     records = []
     for row in rows:
-        record = {'Item': f'{row.designation} ({row.code})', 'Unit': UNITS.get(row.unit, row.unit)}
+        record = {'Item': f'{t(row.designation)} ({row.code})', 'Unit': UNITS.get(row.unit, row.unit)}
         for project in projects:
             price, pct = row.prices[project], row.pct_vs_median[project]
-            record[_header(project)] = '—' if price is None else f'{_money(price)} ({pct:+.1f}%)'
+            record[_header(project)] = '—' if price is None else f'{_money(price)} ({num(f"{pct:+.1f}")}%)'
         record['Median'] = _money(row.median)
         records.append(record)
     return pd.DataFrame(records)
@@ -65,30 +78,36 @@ def _flag_styles(frame, rows, projects):
 
 
 def portfolio_section():
-    page_header(PORTFOLIO_PAGE, 'What the AI Controller shows a client with many projects: which prices stand out, '
-                'and which contractor to check first.')
+    page_header(t(PORTFOLIO_PAGE), t('What the AI Controller shows a client with many projects: which prices stand out, '
+                                     'and which contractor to check first.',
+                                     "Ce que l'AI Controller montre à un client qui a plusieurs projets : quels prix "
+                                     'sortent du lot, et quelle entreprise contrôler en premier.'))
     try:
         risks, prices = benchmark.benchmark_view()
     except (ValueError, OSError, KeyError, csv.Error):
-        st.error('Portfolio data unavailable.')
+        st.error(t('Portfolio data unavailable.', 'Données du portefeuille indisponibles.'))
         return
     projects = list(prices[0].prices) if prices else []
 
-    st.subheader('Contractor risk')
-    risk = _risk_frame(risks)
-    st.dataframe(risk.style.map(lambda band: BAND_COLOURS.get(band, ''), subset=['Band']),
+    st.subheader(t('Contractor risk', 'Risque par entreprise'))
+    risk = table(_risk_frame(risks))
+    colours = {t(band): colour for band, colour in BAND_COLOURS.items()}
+    st.dataframe(risk.style.map(lambda band: colours.get(band, ''), subset=[t('Band')]),
                  hide_index=True, width='stretch',
-                 column_config={'Contractor': st.column_config.TextColumn(width='medium'),
-                                'Score': st.column_config.TextColumn(width='small'),
-                                'Band': st.column_config.TextColumn(width='small')})
+                 column_config=columns({'Contractor': st.column_config.TextColumn(width='medium'),
+                                        'Score': st.column_config.TextColumn(width='small'),
+                                        'Band': st.column_config.TextColumn(width='small')}))
 
-    st.subheader('Price check')
-    st.caption(f'Unit price HT (DH) paid on each project (column = project · contractor), and its % vs the median. '
-               f'Red = more than {benchmark.ABOVE_MARKET_PCT:.0f}% above the median.')
-    table = _price_frame(prices, projects)
-    st.dataframe(table.style.apply(lambda frame: _flag_styles(frame, prices, projects), axis=None),
+    st.subheader(t('Price check', 'Contrôle des prix'))
+    st.caption(t(f'Unit price HT (DH) paid on each project (column = project · contractor), and its % vs the median. '
+                 f'Red = more than {benchmark.ABOVE_MARKET_PCT:.0f}% above the median.',
+                 f'Prix unitaire HT (DH) payé sur chaque projet (colonne = projet · entreprise), et son écart en % avec '
+                 f'la médiane. Rouge = plus de {benchmark.ABOVE_MARKET_PCT:.0f} % au-dessus de la médiane.'))
+    shown = table(_price_frame(prices, projects))
+    st.dataframe(shown.style.apply(lambda frame: _flag_styles(frame, prices, projects), axis=None),
                  hide_index=True, width='stretch')
 
-    with st.expander('How the score is calculated'):
-        st.markdown(HOW)
-    st.caption(f'{LABEL}. A score says where to look first, not that anything is wrong.')
+    with st.expander(t('How the score is calculated', 'Comment le score est calculé')):
+        st.markdown(t(HOW, HOW_FR))
+    st.caption(t(f'{LABEL}. A score says where to look first, not that anything is wrong.',
+                 f'{t(LABEL)}. Un score dit où regarder en premier, pas que quelque chose est faux.'))

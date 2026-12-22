@@ -11,6 +11,7 @@ from scripts.controller_checks import EXAMPLES_DIR
 from scripts.site_photos import (billed_codes, check_site, example_photos, read_photo, saved_observation, site_rows,
                                  validate_photos)
 from ui.controller_tables import responsive_table
+from ui.lang import message, t
 from ui.document_section import AI_CALL_LIMIT, NotCached, ai_call_allowed
 
 EXAMPLE_DIGEST = hashlib.sha256((EXAMPLES_DIR / 'DEMO_DP_N5.xlsx').read_bytes()).hexdigest()
@@ -53,14 +54,17 @@ def _live_reading(photo, item, key):
 
 def _photos(source):
     if st.session_state.get('ctrl_site_example') and source['digest'] == EXAMPLE_DIGEST:
-        st.caption('Want to try your own photos? Open **More examples → Excel D5** (or upload your own Excel '
-                   'décompte), then add photos named by price-list code, like `DEMO-EP-02_north.jpg`.')
+        st.caption(t('Want to try your own photos? Open **More examples → Excel D5** (or upload your own Excel '
+                     'décompte), then add photos named by price-list code, like `DEMO-EP-02_north.jpg`.',
+                     "Vous voulez essayer vos photos ? Ouvrez **Plus d'exemples → Excel D5** (ou déposez votre décompte "
+                     'Excel), puis ajoutez des photos nommées avec le code du bordereau, comme `DEMO-EP-02_nord.jpg`.'))
         return example_photos(), True
-    uploads = st.file_uploader('Add site photos, named like DEMO-EP-02_north.jpg (max 12, 5 MB each)',
+    uploads = st.file_uploader(t('Add site photos, named like DEMO-EP-02_north.jpg (max 12, 5 MB each)',
+                                 'Ajoutez des photos de chantier, nommées comme DEMO-EP-02_nord.jpg (12 max, 5 Mo chacune)'),
                                type=['jpg', 'jpeg', 'png'], accept_multiple_files=True, key='ctrl_site_upload') or []
     photos, problems = validate_photos([(u.name, u.getvalue()) for u in uploads])
     for problem in problems:
-        st.warning(problem)
+        st.warning(message(problem))
     return photos, False
 
 
@@ -68,7 +72,7 @@ def site_section(statement, source, key, allow_ai, policy):
     """-> (site findings, photo-set digest); ([], '') when there is no BPU line table or no photo."""
     if not line_rows(statement, policy):
         return [], ''
-    st.subheader('📷 Site photos (optional)')
+    st.subheader(t('📷 Site photos (optional)', '📷 Photos de chantier (facultatif)'))
     photos, example = _photos(source)
     if not photos:
         return [], ''
@@ -87,11 +91,16 @@ def site_section(statement, source, key, allow_ai, policy):
             reasons.add('offline' if photo.code in billed else None)
     responsive_table(pd.DataFrame(site_rows(statement, photos, observations, items)), 'site', ['Status', 'Code'], 'Status',
                      column_config={'Status': st.column_config.TextColumn(width='medium')})
-    st.caption(CAPTION + (' Saved example readings (no AI call).' if example else ''))
+    st.caption(t(CAPTION, "Lecture approximative par l'IA — une piste pour savoir où regarder, pas une preuve. Jamais "
+                          "envoyée à l'entreprise.")
+               + (t(' Saved example readings (no AI call).', " Lectures d'exemple enregistrées (sans appel à l'IA).")
+                  if example else ''))
     if 'limit' in reasons:
-        st.caption(f'AI limit reached for this session ({AI_CALL_LIMIT} calls); some photos were not read.')
+        st.caption(t(f'AI limit reached for this session ({AI_CALL_LIMIT} calls); some photos were not read.',
+                     f"Limite de l'IA atteinte pour cette session ({AI_CALL_LIMIT} appels) ; des photos n'ont pas été lues."))
     if 'offline' in reasons:
-        st.caption('Your photos were not read: in this public demo, AI reads only the example photos.')
+        st.caption(t('Your photos were not read: in this public demo, AI reads only the example photos.',
+                     "Vos photos n'ont pas été lues : dans cette démo publique, l'IA lit seulement les photos d'exemple."))
     findings = check_site(statement, photos, observations, items)
     # The review key follows the readings too, so a memo never stays stale when readings change.
     state = photo_set_digest(photos) + repr([(f.id, f.severity, f.evidence) for f in findings])
